@@ -338,10 +338,12 @@
     <!-- ========================================== -->
     @php
         $current2faMethod = strtolower((string)($user->two_factor_method ?? 'none')) === 'totp' ? 'totp' : 'none';
+        $autoOpen2fa = request()->boolean('setup_2fa') && !$user->hasTwoFactorEnabled();
+        $display2faSelection = $autoOpen2fa ? 'totp' : $current2faMethod;
         $totpSecret = $user->two_factor_secret ?: \App\Support\TotpAuthenticator::generateSecret(16);
         $otpAuthUri = \App\Support\TotpAuthenticator::getOtpAuthUri($user->email, $totpSecret, 'DocVerify IPPTI');
     @endphp
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div id="security-2fa" class="bg-white rounded-2xl shadow-sm border-2 {{ !$user->hasTwoFactorEnabled() ? 'border-blue-400 ring-2 ring-blue-500/15' : 'border-slate-200' }} overflow-hidden scroll-mt-24">
         <div class="p-6 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div class="flex items-center gap-3">
@@ -350,7 +352,7 @@
                     </div>
                     <div>
                         <h2 class="text-lg font-bold text-slate-900">Keamanan Login &amp; Autentikasi Dua Faktor (2FA)</h2>
-                        <p class="text-xs text-slate-500">Lindungi akun Anda dengan verifikasi 2 langkah menggunakan aplikasi <strong>Google Authenticator</strong>.</p>
+                        <p class="text-xs text-slate-500"><strong>Wajib bagi seluruh member IPPTI:</strong> Lindungi akun Anda dengan verifikasi 2 langkah menggunakan aplikasi <strong>Google Authenticator</strong>.</p>
                     </div>
                 </div>
                 @if($user->hasTwoFactorEnabled())
@@ -359,8 +361,9 @@
                         <span>2FA AKTIF (GOOGLE AUTHENTICATOR)</span>
                     </span>
                 @else
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 self-start sm:self-auto">
-                        <span>2FA NONAKTIF</span>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700 border border-rose-300 self-start sm:self-auto">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-600"></i>
+                        <span>WAJIB DIAKTIFKAN</span>
                     </span>
                 @endif
             </div>
@@ -371,13 +374,13 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     <!-- Option 1: None -->
-                    <label class="flex items-start gap-3 p-4 rounded-2xl border {{ $current2faMethod === 'none' ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:bg-slate-50/60' }} cursor-pointer transition">
+                    <label class="flex items-start gap-3 p-4 rounded-2xl border {{ $display2faSelection === 'none' ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:bg-slate-50/60' }} cursor-pointer transition">
                         <input
                             type="radio"
                             name="two_factor_method"
                             value="none"
                             onchange="toggle2faMethodPanel(this.value)"
-                            {{ $current2faMethod === 'none' ? 'checked' : '' }}
+                            {{ $display2faSelection === 'none' ? 'checked' : '' }}
                             class="mt-1 w-4 h-4 accent-slate-900"
                         />
                         <div class="text-xs space-y-1">
@@ -387,13 +390,13 @@
                     </label>
 
                     <!-- Option 2: Google Authenticator (TOTP) -->
-                    <label class="flex items-start gap-3 p-4 rounded-2xl border {{ $current2faMethod === 'totp' ? 'border-blue-600 bg-blue-50/40' : 'border-slate-200 hover:bg-slate-50/60' }} cursor-pointer transition">
+                    <label class="flex items-start gap-3 p-4 rounded-2xl border {{ $display2faSelection === 'totp' ? 'border-blue-600 bg-blue-50/40' : 'border-slate-200 hover:bg-slate-50/60' }} cursor-pointer transition">
                         <input
                             type="radio"
                             name="two_factor_method"
                             value="totp"
                             onchange="toggle2faMethodPanel(this.value)"
-                            {{ $current2faMethod === 'totp' ? 'checked' : '' }}
+                            {{ $display2faSelection === 'totp' ? 'checked' : '' }}
                             class="mt-1 w-4 h-4 accent-blue-600"
                         />
                         <div class="text-xs space-y-1">
@@ -404,7 +407,7 @@
                 </div>
 
                 <!-- Google Authenticator Setup Box -->
-                <div id="panel-totp-setup" class="{{ $current2faMethod === 'totp' ? '' : 'hidden' }} p-5 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-4">
+                <div id="panel-totp-setup" class="{{ $display2faSelection === 'totp' ? '' : 'hidden' }} p-5 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-4">
                     <div class="flex flex-col sm:flex-row items-center gap-5">
                         <div class="p-3 bg-white rounded-2xl border border-blue-200 shadow-xs flex-shrink-0">
                             <img

@@ -57,8 +57,12 @@
         </h2>
         <p class="mt-2 text-center text-sm text-slate-400">
             Atau 
-            <a href="/register" class="font-semibold text-emerald-400 hover:text-emerald-350 hover:underline transition-all duration-200">
-                daftar sebagai Anggota Baru IPPTI & Penerjemah Tersumpah
+            <a href="/daftar-anggota" class="font-semibold text-emerald-400 hover:text-emerald-300 hover:underline transition-all duration-200">
+                Daftar Anggota Baru
+            </a>
+            <span class="mx-1.5 text-slate-600">&bull;</span>
+            <a href="/daftar-anggota?mode=claim" class="font-semibold text-amber-400 hover:text-amber-300 hover:underline transition-all duration-200">
+                Klaim Anggota Lama (Rp 0)
             </a>
         </p>
     </div>

@@ -56,6 +56,30 @@
             </div>
         @endif
 
+        <!-- Banner Notifikasi Wajib Aktivasi 2FA Google Authenticator -->
+        @if(!Auth::user()->hasTwoFactorEnabled())
+            <div class="bg-blue-50 border-2 border-blue-300 text-blue-950 p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-start gap-3.5">
+                    <div class="p-3 bg-blue-600 text-white rounded-xl flex-shrink-0 shadow-xs">
+                        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-200 text-blue-900">Keamanan Akun Wajib (2FA)</span>
+                        </div>
+                        <h3 class="font-extrabold text-base text-blue-950">Wajib Aktifkan OTP 2FA Google Authenticator</h3>
+                        <p class="text-xs text-blue-900 font-medium leading-relaxed">
+                            Setiap anggota IPPTI wajib mengaktifkan <strong>Autentikasi Dua Faktor (2FA) menggunakan Google Authenticator</strong> untuk melindungi akun dan keabsahan dokumen terjemahan tersumpah Anda.
+                        </p>
+                    </div>
+                </div>
+                <a href="/admin/profile?setup_2fa=1#security-2fa" class="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition flex-shrink-0">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Aktifkan 2FA Sekarang</span>
+                </a>
+            </div>
+        @endif
+
         <!-- Metric Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
@@ -318,6 +342,30 @@
         @if(session('success'))
             <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl text-xs font-bold leading-snug">
                 {{ session('success') }}
+            </div>
+        @endif
+
+        <!-- Banner Notifikasi Wajib Aktivasi 2FA Google Authenticator -->
+        @if(!Auth::user()->hasTwoFactorEnabled())
+            <div class="bg-blue-50 border-2 border-blue-300 text-blue-950 p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-start gap-3.5">
+                    <div class="p-3 bg-blue-600 text-white rounded-xl flex-shrink-0 shadow-xs">
+                        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-200 text-blue-900">Keamanan Akun Wajib (2FA)</span>
+                        </div>
+                        <h3 class="font-extrabold text-base text-blue-950">Wajib Aktifkan OTP 2FA Google Authenticator</h3>
+                        <p class="text-xs text-blue-900 font-medium leading-relaxed">
+                            Setiap anggota IPPTI wajib mengaktifkan <strong>Autentikasi Dua Faktor (2FA) menggunakan Google Authenticator</strong> untuk melindungi akun dan keabsahan dokumen terjemahan tersumpah Anda.
+                        </p>
+                    </div>
+                </div>
+                <a href="/admin/profile?setup_2fa=1#security-2fa" class="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition flex-shrink-0">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Aktifkan 2FA Sekarang</span>
+                </a>
             </div>
         @endif
 
@@ -1123,5 +1171,81 @@
     </div>
         </div>
     </div>
+@endif
+
+@if(Auth::check() && !Auth::user()->hasTwoFactorEnabled())
+    <!-- ========================================== -->
+    <!--  POPUP WAJIB AKTIVASI 2FA GOOGLE AUTH      -->
+    <!-- ========================================== -->
+    <div id="modal-mandatory-2fa" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-blue-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div class="bg-gradient-to-r from-blue-700 via-blue-800 to-slate-900 p-6 text-white relative">
+                <button
+                    type="button"
+                    onclick="closeMandatory2faModal()"
+                    class="absolute top-4 right-4 p-1.5 text-blue-200 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+                    title="Tutup sementara"
+                >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mb-3">
+                    <i data-lucide="shield-alert" class="w-7 h-7 text-amber-300"></i>
+                </div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black uppercase tracking-wider mb-1.5">
+                    Keamanan Akun Wajib
+                </span>
+                <h3 class="text-xl font-extrabold tracking-tight leading-snug">
+                    Aktifkan 2FA Google Authenticator
+                </h3>
+                <p class="text-xs text-blue-100 mt-1.5 leading-relaxed">
+                    Demi keamanan sertifikat dan akun resmi IPPTI Anda, setiap member <strong>wajib mengaktifkan OTP 2FA</strong> menggunakan aplikasi Google Authenticator.
+                </p>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
+                    <p class="font-extrabold text-slate-900 text-xs uppercase tracking-wider">3 Langkah Mudah Aktivasi:</p>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                        <p>Buka aplikasi <strong>Google Authenticator</strong> (atau Authy) di HP Anda.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                        <p>Klik tombol di bawah untuk membuka halaman <strong>Profil &amp; Layanan</strong> lalu pindai <strong>QR Code 2FA</strong>.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+                        <p>Masukkan <strong>6-digit kode</strong> dari Google Authenticator dan klik <strong>Simpan Pengaturan 2FA</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2.5 pt-1">
+                    <a
+                        href="/admin/profile?setup_2fa=1#security-2fa"
+                        class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-xs text-center shadow-md transition flex items-center justify-center gap-2"
+                    >
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Aktifkan 2FA Google Authenticator Sekarang</span>
+                    </a>
+                    <button
+                        type="button"
+                        onclick="closeMandatory2faModal()"
+                        class="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold text-xs transition cursor-pointer"
+                    >
+                        Ingatkan Saya Nanti
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function closeMandatory2faModal() {
+            const modal = document.getElementById('modal-mandatory-2fa');
+            if (modal) modal.classList.add('hidden');
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.lucide) lucide.createIcons();
+        });
+    </script>
 @endif
 @endsection

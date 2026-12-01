@@ -243,17 +243,111 @@ class AuthController extends Controller
 
     public function doRegister(Request $request)
     {
+        $mode = strtolower(trim((string)$request->input('registration_mode', 'new')));
         $skNumber = trim((string)$request->sk_number);
         $email = trim((string)$request->email);
 
-        // Find if user already exists with the skNumber (when provided)
+        // ============================================================
+        // MODE 1: KLAIM ANGGOTA LAMA (BIAYA Rp 0, TETAP PERPANJANGAN)
+        // ============================================================
+        if ($mode === 'claim') {
+            $request->validate([
+                'sk_number' => 'required|string|max:255',
+                'email' => 'required|string|email|max:255',
+                'password' => 'required|string|min:6|confirmed',
+                'whatsapp' => 'nullable|string|max:30',
+            ], [
+                'sk_number.required' => 'Nomor Anggota IPPTI wajib diisi untuk klaim anggota lama.',
+                'email.required' => 'Alamat email aktif wajib diisi.',
+                'email.email' => 'Format alamat email tidak valid.',
+                'password.required' => 'Password akun wajib diisi.',
+                'password.min' => 'Password minimal terdiri dari 6 karakter.',
+                'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            ]);
+
+            $existingMember = User::where('sk_number', $skNumber)->where('role', 'TRANSLATOR')->first();
+
+            if (!$existingMember) {
+                return back()->withErrors([
+                    'sk_number' => 'Nomor Anggota IPPTI "' . $skNumber . '" tidak ditemukan pada database anggota lama. Periksa kembali nomor anggota Anda atau gunakan form Daftar Anggota Baru.'
+                ])->withInput();
+            }
+
+            if (!str_ends_with(strtolower((string)$existingMember->email), '@ippti.or.id')) {
+                return back()->withErrors([
+                    'sk_number' => 'Nomor anggota ini sudah terdaftar/diklaim, silahkan login.'
+                ])->with('already_registered', true)->withInput();
+            }
+
+            $emailDup = User::where('email', $email)->where('id', '!=', $existingMember->id)->first();
+            if ($emailDup) {
+                return back()->withErrors(['email' => 'Alamat email ini sudah digunakan oleh akun lain.'])->withInput();
+            }
+
+            $durationYears = max(1, (int)\App\Models\Setting::get('member_duration_years', 1));
+            $regDate = $existingMember->registered_at ?: ($existingMember->created_at ?: now());
+            $actDate = $existingMember->activated_at ?: ($existingMember->verified_at ?: $regDate);
+            $expDate = $existingMember->expired_at ?: \Carbon\Carbon::parse($actDate)->copy()->addYears($durationYears);
+
+            $claimPayload = [
+                'email' => $email,
+                'password' => Hash::make($request->password),
+                'is_verified' => true,
+                'verification_status' => 'approved',
+                'verified_at' => $existingMember->verified_at ?: now(),
+                'registered_at' => $regDate,
+                'activated_at' => $actDate,
+                'expired_at' => $expDate,
+                'masa_aktif' => 'Aktif s/d ' . \Carbon\Carbon::parse($expDate)->translatedFormat('d F Y'),
+            ];
+
+            if ($request->filled('whatsapp')) {
+                $claimPayload['whatsapp'] = trim($request->whatsapp);
+            }
+
+            $existingMember->update($claimPayload);
+
+            // Credit Trial Bonus Points if member has zero point ledger entries yet
+            $trialBonus = (int)\App\Models\Setting::get('trial_bonus_points', 10000);
+            if ($trialBonus > 0 && $existingMember->pointTransactions()->count() === 0) {
+                $existingMember->creditPoints(
+                    $trialBonus,
+                    'Bonus Trial Poin Awal Klaim Anggota Lama IPPTI',
+                    'trial_bonus',
+                    'CLAIM-' . $existingMember->id,
+                    'trial_bonus_' . $existingMember->id,
+                    ['welcome_bonus' => true, 'claim_existing_member' => true]
+                );
+            }
+
+            \App\Models\AuditLog::log('CLAIM_EXISTING_IPPTI_MEMBER', User::class, $existingMember->id, null, [
+                'name' => $existingMember->name,
+                'email' => $existingMember->email,
+                'sk_number' => $existingMember->sk_number,
+                'claim_fee' => 0,
+                'expired_at' => \Carbon\Carbon::parse($expDate)->format('Y-m-d'),
+            ]);
+
+            Auth::login($existingMember);
+            $request->session()->regenerate();
+
+            // Biaya klaim anggota lama = Rp 0 (tidak redirect ke pembayaran pendaftaran awal Rp 850.000)
+            return redirect('/admin')->with(
+                'success',
+                "Selamat datang, {$existingMember->name}! Klaim akun Anggota Lama IPPTI (No. Anggota: {$existingMember->sk_number}) berhasil diaktifkan tanpa biaya (Rp 0). Mohon segera aktifkan 2FA Google Authenticator demi keamanan akun Anda."
+            );
+        }
+
+        // ============================================================
+        // MODE 2: DAFTAR ANGGOTA BARU (BIAYA Rp 850.000 -> PAYMENT GATEWAY)
+        // ============================================================
         $existingBySk = null;
         if (!empty($skNumber)) {
             $existingBySk = User::where('sk_number', $skNumber)->where('role', 'TRANSLATOR')->first();
         }
 
         // If member already registered with real email, inform to login
-        if ($existingBySk && !str_ends_with($existingBySk->email, '@ippti.or.id')) {
+        if ($existingBySk && !str_ends_with(strtolower((string)$existingBySk->email), '@ippti.or.id')) {
             return back()->withErrors([
                 'sk_number' => 'Nomor anggota ini sudah terdaftar, silahkan login.'
             ])->with('already_registered', true)->withInput();
@@ -324,6 +418,11 @@ class AuthController extends Controller
         }
 
         if ($existingBySk) {
+            $durationYears = max(1, (int)\App\Models\Setting::get('member_duration_years', 1));
+            $regDate = $existingBySk->registered_at ?: ($existingBySk->created_at ?: now());
+            $actDate = $existingBySk->activated_at ?: ($existingBySk->verified_at ?: $regDate);
+            $expDate = $existingBySk->expired_at ?: \Carbon\Carbon::parse($actDate)->copy()->addYears($durationYears);
+
             $updatePayload = [
                 'name' => trim($request->name),
                 'nik' => $request->nik ? trim($request->nik) : $existingBySk->nik,
@@ -337,11 +436,11 @@ class AuthController extends Controller
                 'language_services' => $languageServices ?: $existingBySk->language_services,
                 'sk_lengkap' => $skLengkap ?: $existingBySk->sk_lengkap,
                 'bio' => $request->filled('bio') ? trim($request->bio) : ($skLengkap ?: $existingBySk->bio),
-                'is_verified' => false,
-                'verification_status' => 'pending',
-                'registered_at' => $existingBySk->registered_at ?: now(),
-                'activated_at' => null,
-                'expired_at' => null,
+                'is_verified' => true,
+                'verification_status' => 'approved',
+                'registered_at' => $regDate,
+                'activated_at' => $actDate,
+                'expired_at' => $expDate,
             ];
             if ($profilePicturePath) {
                 $updatePayload['profile_picture'] = $profilePicturePath;
@@ -351,33 +450,36 @@ class AuthController extends Controller
             }
             $existingBySk->update($updatePayload);
             $user = $existingBySk;
-        } else {
-            $user = User::create([
-                'name' => trim($request->name),
-                'nik' => $request->nik ? trim($request->nik) : null,
-                'sk_number' => $skNumber,
-                'email' => $email,
-                'password' => Hash::make($request->password),
-                'role' => 'TRANSLATOR',
-                'user_level' => 'reguler',
-                'is_verified' => false,
-                'verification_status' => 'pending',
-                'registered_at' => now(),
-                'activated_at' => null,
-                'expired_at' => null,
-                'whatsapp' => $request->whatsapp ? trim($request->whatsapp) : null,
-                'address' => $request->address ? trim($request->address) : null,
-                'city' => $request->city ? trim($request->city) : null,
-                'no_sk_kemenkum' => $noSkKemenkum,
-                'tgl_sk' => $tglSk,
-                'language_services' => $languageServices,
-                'masa_aktif' => 'Seumur Hidup',
-                'sk_lengkap' => $skLengkap,
-                'bio' => $request->filled('bio') ? trim($request->bio) : $skLengkap,
-                'profile_picture' => $profilePicturePath,
-                'sk_document_path' => $skDocumentPath,
-            ]);
+            Auth::login($user);
+            $request->session()->regenerate();
+            return redirect('/admin')->with('success', "Klaim akun Anggota Lama IPPTI ({$user->sk_number}) berhasil diaktifkan tanpa biaya (Rp 0)!");
         }
+
+        $user = User::create([
+            'name' => trim($request->name),
+            'nik' => $request->nik ? trim($request->nik) : null,
+            'sk_number' => $skNumber,
+            'email' => $email,
+            'password' => Hash::make($request->password),
+            'role' => 'TRANSLATOR',
+            'user_level' => 'reguler',
+            'is_verified' => false,
+            'verification_status' => 'pending',
+            'registered_at' => now(),
+            'activated_at' => null,
+            'expired_at' => null,
+            'whatsapp' => $request->whatsapp ? trim($request->whatsapp) : null,
+            'address' => $request->address ? trim($request->address) : null,
+            'city' => $request->city ? trim($request->city) : null,
+            'no_sk_kemenkum' => $noSkKemenkum,
+            'tgl_sk' => $tglSk,
+            'language_services' => $languageServices,
+            'masa_aktif' => 'Seumur Hidup',
+            'sk_lengkap' => $skLengkap,
+            'bio' => $request->filled('bio') ? trim($request->bio) : $skLengkap,
+            'profile_picture' => $profilePicturePath,
+            'sk_document_path' => $skDocumentPath,
+        ]);
 
         // Credit Trial Bonus Points upon registration
         $trialBonus = (int)\App\Models\Setting::get('trial_bonus_points', 10000);
@@ -420,10 +522,11 @@ class AuthController extends Controller
             return response()->json(['success' => false, 'error' => 'Nomor anggota wajib diisi.'], 400);
         }
 
-        $user = User::where('sk_number', $memberNo)->where('role', 'TRANSLATOR')->first();
+        $cleanNo = trim($memberNo);
+        $user = User::where('sk_number', $cleanNo)->where('role', 'TRANSLATOR')->first();
 
         if ($user) {
-            $isAlreadyRegistered = !str_ends_with($user->email, '@ippti.or.id');
+            $isAlreadyRegistered = !str_ends_with(strtolower((string)$user->email), '@ippti.or.id');
             if ($isAlreadyRegistered) {
                 return response()->json([
                     'success' => false,
@@ -434,20 +537,30 @@ class AuthController extends Controller
                 ]);
             }
 
+            $expDate = $user->effective_expired_at;
+            $regDate = $user->effective_registered_at;
+
             return response()->json([
                 'success' => true,
                 'translator' => [
+                    'sk_number' => $user->sk_number,
                     'name' => $user->name,
-                    'email' => str_ends_with($user->email, '@ippti.or.id') ? '' : $user->email,
+                    'email' => str_ends_with(strtolower((string)$user->email), '@ippti.or.id') ? '' : $user->email,
                     'whatsapp' => $user->whatsapp ?: '',
                     'no_sk_kemenkum' => $user->effective_no_sk !== $user->sk_number ? $user->effective_no_sk : ($user->no_sk_kemenkum ?: ''),
                     'tgl_sk' => $user->effective_tgl_sk ?: '',
+                    'sk_lengkap' => $user->effective_sk_lengkap ?: '',
                     'language_services' => $user->language_services ?: '',
+                    'city' => $user->city ?: '',
+                    'address' => $user->address ?: '',
+                    'registered_at' => $regDate ? $regDate->translatedFormat('d F Y') : '-',
+                    'expired_at' => $expDate ? $expDate->translatedFormat('d F Y') : 'Mengikuti Data Lama / Verifikasi Admin',
+                    'masa_aktif' => $user->masa_aktif ?: 'Aktif',
                 ]
             ]);
         }
 
-        return response()->json(['success' => false, 'error' => 'Nomor anggota tidak ditemukan dalam database pra-impor.'], 404);
+        return response()->json(['success' => false, 'error' => 'Nomor anggota tidak ditemukan dalam database anggota lama IPPTI.'], 404);
     }
 
     public function logout(Request $request)

@@ -612,7 +612,7 @@
                         />
                     </div>
                     <div>
-                        <label for="modal-expired-at" class="block text-[10px] font-bold text-emerald-800 uppercase tracking-wider mb-1">Tanggal Expired (1 Thn)</label>
+                        <label for="modal-expired-at" class="block text-[10px] font-bold text-emerald-800 uppercase tracking-wider mb-1">Tanggal Expired (Revisi Admin)</label>
                         <input
                             id="modal-expired-at"
                             name="expired_at"
@@ -620,8 +620,8 @@
                             class="w-full px-3 py-2 border border-emerald-300 rounded-lg text-xs font-bold font-mono text-emerald-900 bg-white focus:outline-none focus:border-emerald-600"
                         />
                     </div>
-                    <p class="sm:col-span-3 text-[10px] text-slate-500">
-                        Setiap member memiliki Tanggal Expired berbeda sesuai Tanggal Aktivasi (+{{ (int)\App\Models\Setting::get('member_duration_years', 1) }} Tahun).
+                    <p class="sm:col-span-3 text-[10px] text-slate-600 leading-relaxed">
+                        <strong>Revisi Tanggal Expired Anggota Lama:</strong> Admin dapat langsung mengubah <em>Tanggal Daftar</em>, <em>Tanggal Aktivasi</em>, dan <em>Tanggal Expired</em> anggota lama secara manual sesuai data keanggotaan lama (otomatis menyinkronkan status perpanjangan &amp; reminder H-30/H-10).
                     </p>
                 </div>
             </div>
