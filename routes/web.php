@@ -55,6 +55,7 @@ Route::middleware('auth')->group(function () {
 
     // Document Management
     Route::get('/admin/documents/new', [AdminController::class, 'createDocument']);
+    Route::get('/admin/documents/export-excel', [DocumentController::class, 'exportExcel']);
     Route::post('/admin/documents', [DocumentController::class, 'store']);
     Route::get('/admin/documents/{id}/edit', [AdminController::class, 'editDocument']);
     Route::post('/admin/documents/{id}/update', [DocumentController::class, 'update']);

@@ -271,7 +271,18 @@
                 <p class="text-slate-500 text-sm mt-1">Daftarkan dokumen terjemahan tersumpah Anda dan kelola kode QR verifikasi publik.</p>
             </div>
             
-            <div class="flex items-center gap-3 w-full sm:w-auto">
+            <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <!-- Export Excel Button (Always available for Translators) -->
+                <button
+                    type="button"
+                    onclick="openExportExcelModal()"
+                    class="flex items-center gap-2 border border-emerald-200 hover:border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-4 py-2.5 rounded-xl font-bold transition cursor-pointer text-sm shadow-sm"
+                    title="Export data dokumen penerjemahan ke file Excel (.xlsx) sesuai rentang waktu"
+                >
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                    <span>Export Excel</span>
+                </button>
+
                 @if($canInputDocs)
                     <!-- Excel Import Button (Active) -->
                     <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2">
@@ -550,8 +561,8 @@
 
         <!-- Document List -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <!-- Search Filter Bar (REV-04) -->
-            <div class="p-4 border-b border-slate-200 bg-slate-50/50 flex items-center gap-3">
+            <!-- Search Filter Bar (REV-04) & Quick Export Excel -->
+            <div class="p-4 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="relative flex-1 max-w-md">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                     <input
@@ -559,9 +570,17 @@
                         id="document-search-input"
                         oninput="filterTranslatorDocuments()"
                         placeholder="Cari berdasarkan nama pemilik/klien, no registrasi, ID, tipe dokumen..."
-                        class="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition text-sm text-slate-800"
+                        class="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition text-sm text-slate-800 bg-white"
                     />
                 </div>
+                <button
+                    type="button"
+                    onclick="openExportExcelModal()"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 hover:border-emerald-400 rounded-xl text-xs font-extrabold transition shadow-xs cursor-pointer flex-shrink-0"
+                >
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                    <span>Export Excel (Pilih Rentang Waktu)</span>
+                </button>
             </div>
             <div class="overflow-x-auto">
                 <table id="translator-table" class="w-full text-left text-sm">
@@ -1169,6 +1188,266 @@
             </div>
         </div>
     </div>
+
+    <!-- ========================================== -->
+    <!--    EXPORT DATA DOKUMEN KE EXCEL MODAL      -->
+    <!-- ========================================== -->
+    <div id="modal-export-excel" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-emerald-700 to-teal-700 text-white">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-white/15 rounded-xl">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-100"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold leading-tight">Export Data Dokumen ke Excel (.xlsx)</h3>
+                        <p class="text-[11px] text-emerald-100">Pilih rentang waktu dokumen penerjemahan yang ingin diunduh</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeExportExcelModal()" class="p-1.5 text-emerald-100 hover:text-white hover:bg-white/15 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-export-excel" action="/admin/documents/export-excel" method="GET" class="p-6 space-y-5" onsubmit="return validateExportExcelForm()">
+                <!-- Quick Preset Buttons -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Pilih Cepat Rentang Waktu</label>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-preset="this_month" onclick="applyExportPreset('this_month')" class="export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-500 bg-emerald-50 text-emerald-800 transition cursor-pointer">
+                            Bulan Ini
+                        </button>
+                        <button type="button" data-preset="last_month" onclick="applyExportPreset('last_month')" class="export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700 transition cursor-pointer">
+                            Bulan Lalu
+                        </button>
+                        <button type="button" data-preset="last_3_months" onclick="applyExportPreset('last_3_months')" class="export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700 transition cursor-pointer">
+                            3 Bulan Terakhir
+                        </button>
+                        <button type="button" data-preset="this_year" onclick="applyExportPreset('this_year')" class="export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700 transition cursor-pointer">
+                            Tahun Ini
+                        </button>
+                        <button type="button" data-preset="all" onclick="applyExportPreset('all')" class="export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700 transition cursor-pointer">
+                            Semua Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Custom Date Range Inputs -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="export-start-date" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Dari Tanggal</label>
+                        <input
+                            type="date"
+                            id="export-start-date"
+                            name="start_date"
+                            onchange="onExportDateChanged()"
+                            class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                        />
+                    </div>
+                    <div>
+                        <label for="export-end-date" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Sampai Tanggal</label>
+                        <input
+                            type="date"
+                            id="export-end-date"
+                            name="end_date"
+                            onchange="onExportDateChanged()"
+                            class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                        />
+                    </div>
+                </div>
+
+                <!-- Filter Basis & Include Archived -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                    <div>
+                        <label for="export-date-field" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Berdasarkan</label>
+                        <select
+                            id="export-date-field"
+                            name="date_field"
+                            onchange="fetchExportPreviewCount()"
+                            class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition cursor-pointer"
+                        >
+                            <option value="document_date" selected>Tanggal Dokumen</option>
+                            <option value="created_at">Tanggal Input Sistem</option>
+                        </select>
+                    </div>
+                    <div class="pt-1 sm:pt-5">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                id="export-include-archived"
+                                name="include_archived"
+                                value="1"
+                                onchange="fetchExportPreviewCount()"
+                                class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                            />
+                            <span class="text-xs font-semibold text-slate-700">Sertakan dokumen diarsipkan</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Live Preview Box -->
+                <div id="export-preview-box" class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5">
+                    <i data-lucide="info" class="w-4 h-4 text-emerald-600 flex-shrink-0"></i>
+                    <span id="export-preview-text">Memeriksa jumlah dokumen pada periode terpilih...</span>
+                </div>
+
+                <div id="export-error-msg" class="hidden bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs font-bold"></div>
+
+                <!-- Actions -->
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button
+                        type="button"
+                        onclick="closeExportExcelModal()"
+                        class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        id="btn-download-excel"
+                        class="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded-xl text-xs font-extrabold transition shadow-sm cursor-pointer"
+                    >
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Unduh File Excel (.xlsx)</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function formatYmdLocal(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function highlightExportPreset(presetName) {
+            document.querySelectorAll('.export-preset-btn').forEach(btn => {
+                if (btn.getAttribute('data-preset') === presetName) {
+                    btn.className = 'export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-500 bg-emerald-50 text-emerald-800 transition cursor-pointer';
+                } else {
+                    btn.className = 'export-preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700 transition cursor-pointer';
+                }
+            });
+        }
+
+        function applyExportPreset(preset) {
+            const startInput = document.getElementById('export-start-date');
+            const endInput = document.getElementById('export-end-date');
+            const now = new Date();
+
+            if (preset === 'this_month') {
+                startInput.value = formatYmdLocal(new Date(now.getFullYear(), now.getMonth(), 1));
+                endInput.value = formatYmdLocal(now);
+            } else if (preset === 'last_month') {
+                startInput.value = formatYmdLocal(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+                endInput.value = formatYmdLocal(new Date(now.getFullYear(), now.getMonth(), 0));
+            } else if (preset === 'last_3_months') {
+                const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+                startInput.value = formatYmdLocal(threeMonthsAgo);
+                endInput.value = formatYmdLocal(now);
+            } else if (preset === 'this_year') {
+                startInput.value = formatYmdLocal(new Date(now.getFullYear(), 0, 1));
+                endInput.value = formatYmdLocal(now);
+            } else {
+                startInput.value = '';
+                endInput.value = '';
+            }
+
+            highlightExportPreset(preset);
+            fetchExportPreviewCount();
+        }
+
+        function onExportDateChanged() {
+            highlightExportPreset('custom');
+            fetchExportPreviewCount();
+        }
+
+        function openExportExcelModal() {
+            const modal = document.getElementById('modal-export-excel');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            applyExportPreset('this_month');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeExportExcelModal() {
+            const modal = document.getElementById('modal-export-excel');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function fetchExportPreviewCount() {
+            const start = document.getElementById('export-start-date').value;
+            const end = document.getElementById('export-end-date').value;
+            const dateField = document.getElementById('export-date-field').value;
+            const includeArchived = document.getElementById('export-include-archived').checked ? '1' : '0';
+            const previewBox = document.getElementById('export-preview-box');
+            const previewText = document.getElementById('export-preview-text');
+            const errorBox = document.getElementById('export-error-msg');
+            const downloadBtn = document.getElementById('btn-download-excel');
+
+            errorBox.classList.add('hidden');
+
+            if (start && end && end < start) {
+                errorBox.innerText = 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.';
+                errorBox.classList.remove('hidden');
+                downloadBtn.disabled = true;
+                return;
+            }
+
+            previewBox.className = 'bg-slate-50 border border-slate-200 text-slate-600 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5';
+            previewText.innerText = 'Memeriksa jumlah dokumen pada rentang tanggal terpilih...';
+
+            try {
+                const params = new URLSearchParams({
+                    preview: '1',
+                    date_field: dateField,
+                    include_archived: includeArchived,
+                });
+                if (start) params.append('start_date', start);
+                if (end) params.append('end_date', end);
+
+                const res = await fetch('/admin/documents/export-excel?' + params.toString(), {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    if (data.count > 0) {
+                        previewBox.className = 'bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5';
+                        previewText.innerHTML = `Ditemukan <strong class="font-black text-emerald-700">${data.count} dokumen</strong> pada periode <strong>${data.period_label}</strong> (${data.date_field_label}). Siap diunduh ke Excel (.xlsx).`;
+                        downloadBtn.disabled = false;
+                    } else {
+                        previewBox.className = 'bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5';
+                        previewText.innerHTML = `Tidak ada dokumen ditemukan pada periode <strong>${data.period_label}</strong>. Ubah rentang tanggal atau pilih <strong>Semua Data</strong>.`;
+                        downloadBtn.disabled = true;
+                    }
+                } else {
+                    downloadBtn.disabled = false;
+                }
+            } catch (err) {
+                previewBox.className = 'bg-slate-50 border border-slate-200 text-slate-600 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5';
+                previewText.innerText = 'Klik Unduh File Excel (.xlsx) untuk mengekspor dokumen sesuai rentang waktu.';
+                downloadBtn.disabled = false;
+            }
+        }
+
+        function validateExportExcelForm() {
+            const start = document.getElementById('export-start-date').value;
+            const end = document.getElementById('export-end-date').value;
+            const errorBox = document.getElementById('export-error-msg');
+            if (start && end && end < start) {
+                errorBox.innerText = 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.';
+                errorBox.classList.remove('hidden');
+                return false;
+            }
+            errorBox.classList.add('hidden');
+            setTimeout(() => closeExportExcelModal(), 800);
+            return true;
+        }
+    </script>
         </div>
     </div>
 @endif

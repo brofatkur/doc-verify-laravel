@@ -623,4 +623,202 @@ class DocumentController extends Controller
         $documents = $docs;
         return view("verify-disambiguation", compact("documents", "regNumber"));
     }
+
+    /**
+     * Export translator's translation documents to Excel (.xlsx) filtered by date range.
+     * Supports ?preview=1 to return matching document count as JSON before download.
+     */
+    public function exportExcel(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect('/login');
+        }
+
+        $validated = $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'date_field' => 'nullable|in:document_date,created_at',
+            'include_archived' => 'nullable|boolean',
+            'preview' => 'nullable|boolean',
+        ], [
+            'start_date.date' => 'Format tanggal mulai tidak valid.',
+            'end_date.date' => 'Format tanggal akhir tidak valid.',
+            'end_date.after_or_equal' => 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.',
+        ]);
+
+        $startDate = $validated['start_date'] ?? null;
+        $endDate = $validated['end_date'] ?? null;
+        $dateField = $validated['date_field'] ?? 'document_date';
+        $includeArchived = $request->boolean('include_archived');
+
+        $query = $includeArchived ? Document::withTrashed() : Document::query();
+
+        // Scope strictly to the logged-in translator's own documents
+        if ($user->role === 'TRANSLATOR') {
+            $query->where('translator_id', $user->id);
+        } elseif ($request->filled('translator_id')) {
+            $query->where('translator_id', $request->input('translator_id'));
+        }
+
+        if ($startDate) {
+            if ($dateField === 'created_at') {
+                $query->where('created_at', '>=', \Carbon\Carbon::parse($startDate)->startOfDay());
+            } else {
+                $query->whereDate('document_date', '>=', $startDate);
+            }
+        }
+
+        if ($endDate) {
+            if ($dateField === 'created_at') {
+                $query->where('created_at', '<=', \Carbon\Carbon::parse($endDate)->endOfDay());
+            } else {
+                $query->whereDate('document_date', '<=', $endDate);
+            }
+        }
+
+        if ($startDate && $endDate) {
+            $periodLabel = \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y') . ' s/d ' . \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y');
+            $periodSlug = \Carbon\Carbon::parse($startDate)->format('Ymd') . '_sd_' . \Carbon\Carbon::parse($endDate)->format('Ymd');
+        } elseif ($startDate) {
+            $periodLabel = 'Mulai ' . \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y');
+            $periodSlug = 'mulai_' . \Carbon\Carbon::parse($startDate)->format('Ymd');
+        } elseif ($endDate) {
+            $periodLabel = 'Sampai ' . \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y');
+            $periodSlug = 'sampai_' . \Carbon\Carbon::parse($endDate)->format('Ymd');
+        } else {
+            $periodLabel = 'Semua Periode';
+            $periodSlug = 'semua_data_' . now()->format('Ymd');
+        }
+
+        // Lightweight JSON preview count for the Export Modal
+        if ($request->boolean('preview')) {
+            $count = (clone $query)->count();
+            return response()->json([
+                'success' => true,
+                'count' => $count,
+                'period_label' => $periodLabel,
+                'date_field_label' => $dateField === 'created_at' ? 'Tanggal Input Sistem' : 'Tanggal Dokumen',
+            ]);
+        }
+
+        $documents = $query
+            ->with('translator')
+            ->orderBy('document_date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        if ($documents->isEmpty()) {
+            return redirect('/admin')->withErrors([
+                'export' => 'Tidak ada data dokumen penerjemahan pada rentang waktu yang dipilih (' . $periodLabel . ').'
+            ]);
+        }
+
+        $isTranslator = ($user->role === 'TRANSLATOR');
+        $dateFieldLabel = $dateField === 'created_at' ? 'Tanggal Input Sistem' : 'Tanggal Dokumen';
+
+        $metaLines = [
+            'REKAP DATA DOKUMEN PENERJEMAHAN TERSUMPAH — DOCVERIFY IPPTI',
+            $isTranslator
+                ? ('Penerjemah: ' . $user->name . ' | No. Anggota IPPTI: ' . ($user->sk_number ?: '-') . ' | No. SK Kemenkum RI: ' . ($user->effective_no_sk ?: '-'))
+                : ('Diekspor oleh Pengurus IPPTI: ' . $user->name),
+            'Periode (' . $dateFieldLabel . '): ' . $periodLabel . ' | Total Dokumen: ' . $documents->count() . ' | Diunduh: ' . now()->translatedFormat('d F Y H:i') . ' WIB',
+        ];
+
+        $headers = [
+            'No',
+            'ID Dokumen',
+            'Nomor Registrasi',
+            'Tanggal Dokumen',
+            'Nama di Dokumen / Klien',
+            'Tipe Dokumen',
+            'Arah / Pasangan Bahasa',
+            'Status Dokumen',
+            'Status QR Verifikasi',
+            'Link Verifikasi Publik',
+            'Tanggal Input Sistem',
+        ];
+        $colWidths = [6, 15, 22, 16, 30, 26, 32, 16, 20, 42, 20];
+
+        if (!$isTranslator) {
+            array_splice($headers, 1, 0, ['Nama Penerjemah', 'No. Anggota']);
+            array_splice($colWidths, 1, 0, [28, 14]);
+        }
+
+        $baseUrl = rtrim($request->getSchemeAndHttpHost(), '/');
+        $rows = [];
+        foreach ($documents as $idx => $doc) {
+            $statusText = $doc->trashed() ? 'Diarsipkan' : ($doc->status ?: 'Selesai');
+            $qrText = $doc->is_qr_generated ? 'Aktif (Terbit)' : 'Nonaktif';
+            $verifyUrl = $baseUrl . '/verify/' . $doc->document_id;
+
+            $row = [
+                $idx + 1,
+                (string)$doc->document_id,
+                (string)$doc->registration_number,
+                $doc->document_date ? $doc->document_date->format('Y-m-d') : '-',
+                (string)$doc->client_name,
+                (string)$doc->document_type,
+                (string)$doc->language_pair,
+                $statusText,
+                $qrText,
+                $verifyUrl,
+                $doc->created_at ? $doc->created_at->format('Y-m-d H:i') : '-',
+            ];
+
+            if (!$isTranslator) {
+                array_splice($row, 1, 0, [
+                    (string)($doc->translator->name ?? '-'),
+                    (string)($doc->translator->sk_number ?? '-'),
+                ]);
+            }
+
+            $rows[] = $row;
+        }
+
+        \App\Models\AuditLog::log('EXPORT_DOCUMENTS_EXCEL', Document::class, null, null, [
+            'user_id' => $user->id,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'date_field' => $dateField,
+            'include_archived' => $includeArchived,
+            'total_rows' => $documents->count(),
+        ]);
+
+        $safeUserSlug = Str::slug($user->sk_number ?: $user->name, '_');
+        $baseFilename = 'Rekap_Dokumen_IPPTI_' . $safeUserSlug . '_' . $periodSlug;
+
+        $xlsxPath = \App\Support\SimpleXlsxExporter::generateXlsx(
+            'Data Dokumen',
+            $metaLines,
+            $headers,
+            $rows,
+            $colWidths
+        );
+
+        if ($xlsxPath && file_exists($xlsxPath)) {
+            return response()->download(
+                $xlsxPath,
+                $baseFilename . '.xlsx',
+                [
+                    'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate',
+                ]
+            )->deleteFileAfterSend(true);
+        }
+
+        // Graceful fallback if ZipArchive extension is not available
+        $xmlContent = \App\Support\SimpleXlsxExporter::generateSpreadsheetMl(
+            'Data Dokumen',
+            $metaLines,
+            $headers,
+            $rows
+        );
+
+        return response($xmlContent, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $baseFilename . '.xls"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
 }
