@@ -782,6 +782,48 @@ class User extends Authenticatable
     }
 
     /**
+     * Generate the next sequential, unique numeric-only IPPTI member number
+     * following the existing YYNNN pattern (e.g. 25001..26165 -> 26166).
+     * Automatically skips non-numeric values (e.g. REG-...) and outlier numbers.
+     */
+    public static function generateNextMemberNumber(): string
+    {
+        $currentYear2 = (int) date('y');
+        $yearPrefix = str_pad((string) $currentYear2, 2, '0', STR_PAD_LEFT);
+
+        $maxSeq = 0;
+        $existingNumbers = static::where('role', 'TRANSLATOR')
+            ->whereNotNull('sk_number')
+            ->pluck('sk_number');
+
+        foreach ($existingNumbers as $raw) {
+            $sk = trim((string) $raw);
+            if ($sk === '' || !ctype_digit($sk)) {
+                continue;
+            }
+            if (preg_match('/^(\d{2})(\d{3,})$/', $sk, $m)) {
+                $yy = (int) $m[1];
+                $seq = (int) $m[2];
+                // Match valid IPPTI year prefixes (20..current year) to ignore outliers like 50841 or 000777
+                if ($yy >= 20 && $yy <= $currentYear2 && $seq > $maxSeq) {
+                    $maxSeq = $seq;
+                }
+            }
+        }
+
+        $nextSeq = $maxSeq + 1;
+        do {
+            $candidate = $yearPrefix . str_pad((string) $nextSeq, 3, '0', STR_PAD_LEFT);
+            $exists = static::where('sk_number', $candidate)->exists();
+            if ($exists) {
+                $nextSeq++;
+            }
+        } while ($exists);
+
+        return $candidate;
+    }
+
+    /**
      * Synchronize profile fields across any duplicate translator records sharing the same sk_number
      */
     public function syncDuplicateTranslatorRecords(): void

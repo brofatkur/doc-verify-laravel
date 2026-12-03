@@ -510,12 +510,12 @@
             <div id="field-sk" class="space-y-4 pt-2 border-t border-slate-100">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="modal-sk" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Nomor Anggota IPPTI</label>
+                        <label for="modal-sk" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Nomor Anggota IPPTI <span class="font-normal normal-case text-slate-400">(Kosongkan = Otomatis Urut)</span></label>
                         <input
                             id="modal-sk"
                             name="sk_number"
                             type="text"
-                            placeholder="Contoh: 25004"
+                            placeholder="Kosongkan untuk nomor otomatis (angka urut)"
                             class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-850 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                         />
                     </div>
@@ -792,7 +792,7 @@
             skInput.removeAttribute('required');
         } else {
             skField.style.display = 'block';
-            skInput.setAttribute('required', 'required');
+            skInput.removeAttribute('required');
         }
     }
 

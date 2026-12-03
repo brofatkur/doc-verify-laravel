@@ -153,16 +153,18 @@ class AdminController extends Controller
             return back()->withErrors(['error' => 'Admin hanya dapat mendaftarkan akun Penerjemah.']);
         }
 
-        $skNumber = trim($request->sk_number);
+        $skNumber = trim((string)$request->sk_number);
         if ($role === 'SUPERADMIN' && empty($skNumber)) {
             $skNumber = 'IPPTI-BOARD';
         }
         if ($role === 'ADMIN' && empty($skNumber)) {
             $skNumber = 'IPPTI-BOARD-STAFF';
         }
-
-        if (empty($skNumber)) {
-            return back()->withErrors(['error' => 'Nomor Anggota wajib diisi untuk Penerjemah.']);
+        if ($role === 'TRANSLATOR' && empty($skNumber)) {
+            $skNumber = User::generateNextMemberNumber();
+        }
+        if ($role === 'TRANSLATOR' && User::where('sk_number', $skNumber)->exists()) {
+            return back()->withErrors(['error' => 'Nomor Anggota "' . $skNumber . '" sudah digunakan oleh member lain.'])->withInput();
         }
 
         $noSkKemenkum = $request->no_sk_kemenkum ? trim($request->no_sk_kemenkum) : null;
@@ -293,16 +295,18 @@ class AdminController extends Controller
             return back()->withErrors(['error' => 'Admin hanya dapat mengubah peran ke Penerjemah.']);
         }
 
-        $skNumber = trim($request->sk_number);
+        $skNumber = trim((string)$request->sk_number);
         if ($role === 'SUPERADMIN' && empty($skNumber)) {
             $skNumber = 'IPPTI-BOARD';
         }
         if ($role === 'ADMIN' && empty($skNumber)) {
             $skNumber = 'IPPTI-BOARD-STAFF';
         }
-
-        if (empty($skNumber)) {
-            return back()->withErrors(['error' => 'Nomor Anggota wajib diisi untuk Penerjemah.']);
+        if ($role === 'TRANSLATOR' && empty($skNumber)) {
+            $skNumber = User::generateNextMemberNumber();
+        }
+        if ($role === 'TRANSLATOR' && User::where('sk_number', $skNumber)->where('id', '!=', $targetUser->id)->exists()) {
+            return back()->withErrors(['error' => 'Nomor Anggota "' . $skNumber . '" sudah digunakan oleh member lain.'])->withInput();
         }
 
         $noSkKemenkum = $request->no_sk_kemenkum ? trim($request->no_sk_kemenkum) : null;
@@ -400,7 +404,10 @@ class AdminController extends Controller
         $targetUser = User::findOrFail($id);
         $before = $targetUser->toArray();
 
-        $skNumber = $request->filled('sk_number') ? trim($request->sk_number) : $targetUser->sk_number;
+        $skNumber = $request->filled('sk_number') ? trim($request->sk_number) : trim((string)$targetUser->sk_number);
+        if ($targetUser->role === 'TRANSLATOR' && (empty($skNumber) || !ctype_digit($skNumber))) {
+            $skNumber = User::generateNextMemberNumber();
+        }
         $noSkKemenkum = $request->filled('no_sk_kemenkum') ? trim($request->no_sk_kemenkum) : $targetUser->no_sk_kemenkum;
         $tglSk = $request->filled('tgl_sk') ? trim($request->tgl_sk) : $targetUser->tgl_sk;
         $languageServices = $request->filled('language_services') ? trim($request->language_services) : $targetUser->language_services;

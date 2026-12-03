@@ -395,11 +395,9 @@ class AuthController extends Controller
             'sk_document.max' => 'Ukuran berkas SK maksimal 5MB.',
         ]);
 
-        // Auto-generate candidate member number if applicant does not have an IPPTI Member Number yet
+        // Auto-generate sequential unique numeric IPPTI Member Number (digits only, e.g. 26166)
         if (empty($skNumber)) {
-            do {
-                $skNumber = 'REG-' . date('ym') . rand(100, 999);
-            } while (User::where('sk_number', $skNumber)->exists());
+            $skNumber = User::generateNextMemberNumber();
         }
 
         $noSkKemenkum = trim((string)$request->no_sk_kemenkum);
