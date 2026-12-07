@@ -97,7 +97,8 @@ class PaymentController extends Controller
             $productName = 'Biaya Perpanjangan Tahunan Anggota IPPTI';
         }
 
-        $points = (int)$amount;
+        // Pembayaran pendaftaran baru / perpanjangan keanggotaan BUKAN top-up poin (0 poin)
+        $points = 0;
         $voucherCode = strtoupper(trim((string)$request->input('voucher_code', '')));
         $discountAmount = 0;
         $finalAmount = $amount;
@@ -142,7 +143,8 @@ class PaymentController extends Controller
                 return null;
             }
 
-            $response = $this->processGatewayCheckout($user, $trxNo, $amount, (int)$amount, $productName, $orderType);
+            // Pembayaran keanggotaan tidak menambah saldo poin (points = 0)
+            $response = $this->processGatewayCheckout($user, $trxNo, $amount, 0, $productName, $orderType);
             $data = $response->getData(true);
             if (!empty($data['success']) && !empty($data['payment_url'])) {
                 return (string)$data['payment_url'];
@@ -154,11 +156,26 @@ class PaymentController extends Controller
     }
 
     /**
+     * Check whether a transaction reference or order type is a membership registration/renewal fee
+     * (Membership fees must NEVER credit translator point balances).
+     */
+    private function isMembershipTransaction(?string $refCode, ?string $orderType = null): bool
+    {
+        $ref = (string) $refCode;
+        $type = strtolower((string) $orderType);
+        return in_array($type, ['member_registration', 'member_renewal'], true)
+            || str_starts_with($ref, 'MEMBER-REG-')
+            || str_starts_with($ref, 'MEMBER-REN-');
+    }
+
+    /**
      * Internal helper to build Xenith Pay payment link checkout request
      */
     private function processGatewayCheckout($user, $trxNo, $amount, $points, $productName, $orderType = 'topup', $voucherCode = null, $discountAmount = 0, $finalAmount = null)
     {
         $payableAmount = $finalAmount !== null ? (float)$finalAmount : (float)$amount;
+        $isMembershipOrder = $this->isMembershipTransaction($trxNo, $orderType);
+        $issuedPoints = $isMembershipOrder ? 0 : (int)$points;
 
         // 1. Create topup order (Ledger Architecture)
         $topupOrder = TopupOrder::create([
@@ -168,8 +185,8 @@ class PaymentController extends Controller
             'voucher_code' => $voucherCode ?: null,
             'discount_amount' => $discountAmount,
             'final_amount' => $payableAmount,
-            'points_issued' => $points,
-            'conversion_rate' => 1.00,
+            'points_issued' => $issuedPoints,
+            'conversion_rate' => $isMembershipOrder ? 0.00 : 1.00,
             'status' => 'pending',
             'payment_gateway' => 'xenith',
             'metadata' => json_encode(['order_type' => $orderType, 'voucher_code' => $voucherCode, 'discount_amount' => $discountAmount]),
@@ -180,11 +197,11 @@ class PaymentController extends Controller
             'transaction_no' => $trxNo,
             'user_id' => $user->id,
             'amount' => $payableAmount,
-            'points' => $points,
+            'points' => $issuedPoints,
             'status' => 'pending',
         ]);
 
-        // 3. If 100% Free Discount Voucher (payableAmount == 0), activate points immediately without gateway redirect!
+        // 3. If 100% Free Discount Voucher (payableAmount == 0), settle immediately without gateway redirect!
         if ($payableAmount <= 0) {
             $topupOrder->update([
                 'status' => 'success',
@@ -192,35 +209,59 @@ class PaymentController extends Controller
             ]);
 
             $transaction->update([
-                'status' => 'success',
+                'status' => 'paid',
                 'amount' => 0,
             ]);
 
-            // Add points directly to user
-            $user->increment('points', $points);
-
-            if ($orderType === 'member_renewal') {
-                $durationYears = max(1, (int)Setting::get('member_duration_years', 1));
-                $currentExp = $user->effective_expired_at;
-                if ($currentExp && $currentExp->isFuture()) {
-                    $newExp = $currentExp->copy()->addYears($durationYears);
-                    $newAct = $user->effective_activated_at ?: now();
-                } else {
-                    $newAct = now();
-                    $newExp = $newAct->copy()->addYears($durationYears);
+            if ($isMembershipOrder) {
+                if ($orderType === 'member_renewal' || str_starts_with((string)$trxNo, 'MEMBER-REN-')) {
+                    $durationYears = max(1, (int)Setting::get('member_duration_years', 1));
+                    $currentExp = $user->effective_expired_at;
+                    if ($currentExp && $currentExp->isFuture()) {
+                        $newExp = $currentExp->copy()->addYears($durationYears);
+                        $newAct = $user->effective_activated_at ?: now();
+                    } else {
+                        $newAct = now();
+                        $newExp = $newAct->copy()->addYears($durationYears);
+                    }
+                    $user->update([
+                        'activated_at' => $newAct,
+                        'expired_at' => $newExp,
+                        'masa_aktif' => 'Aktif s/d ' . $newExp->translatedFormat('d F Y'),
+                    ]);
                 }
-                $user->update([
-                    'activated_at' => $newAct,
-                    'expired_at' => $newExp,
-                    'masa_aktif' => 'Aktif s/d ' . $newExp->translatedFormat('d F Y'),
+
+                if (!empty($voucherCode)) {
+                    $voucher = \App\Models\Voucher::where('code', $voucherCode)->first();
+                    if ($voucher) {
+                        $voucher->incrementUsage();
+                    }
+                }
+
+                AuditLog::log('MEMBERSHIP_VOUCHER_100_PERCENT_SUCCESS', TopupOrder::class, $topupOrder->id, [], [
+                    'user_id' => $user->id,
+                    'order_type' => $orderType,
+                    'voucher_code' => $voucherCode,
+                    'points_added' => 0,
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'is_free' => true,
+                    'points' => 0,
+                    'message' => "Voucher diskon 100% ({$voucherCode}) berhasil digunakan untuk pembayaran keanggotaan IPPTI! (Pembayaran keanggotaan tidak menambah saldo poin).",
+                    'redirect_url' => url('/admin'),
                 ]);
             }
+
+            // Top-Up Poin order: credit points directly to user
+            $user->increment('points', $issuedPoints);
 
             // Record point transaction in ledger
             \App\Models\PointTransaction::create([
                 'user_id' => $user->id,
                 'type' => 'credit',
-                'amount' => $points,
+                'amount' => $issuedPoints,
                 'description' => "Top-Up Poin (Gratis Promo Voucher {$voucherCode})",
                 'reference_type' => 'topup_voucher_free',
                 'reference_id' => $trxNo,
@@ -238,15 +279,15 @@ class PaymentController extends Controller
             AuditLog::log('TOPUP_VOUCHER_100_PERCENT_SUCCESS', TopupOrder::class, $topupOrder->id, [], [
                 'user_id' => $user->id,
                 'voucher_code' => $voucherCode,
-                'points' => $points,
+                'points' => $issuedPoints,
             ]);
 
             return response()->json([
                 'success' => true,
                 'is_free' => true,
-                'points' => $points,
-                'message' => "Voucher diskon 100% ({$voucherCode}) berhasil digunakan! Saldo {$points} poin telah langsung ditambahkan ke akun Anda.",
-                'redirect_url' => url('/admin/dashboard'),
+                'points' => $issuedPoints,
+                'message' => "Voucher diskon 100% ({$voucherCode}) berhasil digunakan! Saldo {$issuedPoints} poin telah langsung ditambahkan ke akun Anda.",
+                'redirect_url' => url('/admin'),
             ]);
         }
 
@@ -437,7 +478,11 @@ class PaymentController extends Controller
         }
 
         $userId = $topupOrder ? $topupOrder->user_id : $transaction->user_id;
-        $points = $topupOrder ? $topupOrder->points_issued : $transaction->points;
+        $orderMeta = ($topupOrder && !empty($topupOrder->metadata)) ? json_decode((string)$topupOrder->metadata, true) : [];
+        $orderType = is_array($orderMeta) ? ($orderMeta['order_type'] ?? null) : null;
+        $isMembershipOrder = $this->isMembershipTransaction((string)$refCode, $orderType);
+        $isMembershipRenewal = str_starts_with((string)$refCode, 'MEMBER-REN-') || $orderType === 'member_renewal';
+        $points = $isMembershipOrder ? 0 : (int)($topupOrder ? $topupOrder->points_issued : $transaction->points);
 
         $isSuccess = in_array($status, ['COMPLETED', 'SUCCESS', 'PAID']);
         $channel = $data['paymentChannel'] ?? $data['paymentMethod'] ?? 'Xenith Pay';
@@ -450,6 +495,7 @@ class PaymentController extends Controller
 
                 $topupOrder->update([
                     'status' => 'success',
+                    'points_issued' => $points,
                     'payment_channel' => $channel,
                     'fee_amount' => $feeAmount,
                     'net_amount' => $netAmount,
@@ -466,55 +512,71 @@ class PaymentController extends Controller
             if ($transaction) {
                 $transaction->update([
                     'status' => 'paid',
+                    'points' => $points,
                     'payment_method' => $channel,
                 ]);
             }
 
             $user = User::find($userId);
             if ($user) {
-                // Auto-upgrade account to PRO if user is currently reguler
-                if ($user->isReguler()) {
-                    $user->update(['user_level' => 'pro']);
-                }
-
-                // If Annual Membership Renewal transaction, extend expired_at by 1 year (member_duration_years)
-                if (str_starts_with((string)$refCode, 'MEMBER-REN-')) {
-                    $durationYears = max(1, (int)Setting::get('member_duration_years', 1));
-                    $currentExp = $user->effective_expired_at;
-                    if ($currentExp && $currentExp->isFuture()) {
-                        $newExp = $currentExp->copy()->addYears($durationYears);
-                        $newAct = $user->effective_activated_at ?: now();
-                    } else {
-                        $newAct = now();
-                        $newExp = $newAct->copy()->addYears($durationYears);
+                if ($isMembershipOrder) {
+                    // Pembayaran pendaftaran baru & perpanjangan keanggotaan TIDAK menambah saldo poin
+                    if ($isMembershipRenewal) {
+                        $durationYears = max(1, (int)Setting::get('member_duration_years', 1));
+                        $currentExp = $user->effective_expired_at;
+                        if ($currentExp && $currentExp->isFuture()) {
+                            $newExp = $currentExp->copy()->addYears($durationYears);
+                            $newAct = $user->effective_activated_at ?: now();
+                        } else {
+                            $newAct = now();
+                            $newExp = $newAct->copy()->addYears($durationYears);
+                        }
+                        $user->update([
+                            'activated_at' => $newAct,
+                            'expired_at' => $newExp,
+                            'masa_aktif' => 'Aktif s/d ' . $newExp->translatedFormat('d F Y'),
+                        ]);
                     }
-                    $user->update([
-                        'activated_at' => $newAct,
-                        'expired_at' => $newExp,
-                        'masa_aktif' => 'Aktif s/d ' . $newExp->translatedFormat('d F Y'),
-                    ]);
+
+                    AuditLog::log(
+                        'XENITH_MEMBERSHIP_PAID',
+                        TopupOrder::class,
+                        $topupOrder ? $topupOrder->id : $transaction->id,
+                        [],
+                        [
+                            'membership_type' => $isMembershipRenewal ? 'renewal' : 'registration',
+                            'points_added' => 0,
+                            'trx_no' => $refCode,
+                            'channel' => $channel,
+                        ]
+                    );
+                } else {
+                    // Top-Up Poin: Auto-upgrade account to PRO if user is currently reguler & credit points
+                    if ($user->isReguler()) {
+                        $user->update(['user_level' => 'pro']);
+                    }
+
+                    $idempotencyKey = 'topup_order_' . $refCode;
+                    $user->creditPoints(
+                        $points,
+                        'Topup Poin via Xenith Pay (' . $refCode . ')',
+                        'topup',
+                        $refCode,
+                        $idempotencyKey,
+                        ['channel' => $channel, 'raw_response' => $request->all()]
+                    );
+
+                    AuditLog::log(
+                        'XENITH_TOPUP_PAID',
+                        TopupOrder::class,
+                        $topupOrder ? $topupOrder->id : $transaction->id,
+                        [],
+                        ['points' => $user->points, 'added' => $points, 'user_level' => $user->user_level, 'trx_no' => $refCode]
+                    );
                 }
-
-                $idempotencyKey = 'topup_order_' . $refCode;
-                $user->creditPoints(
-                    $points,
-                    'Topup Poin via Xenith Pay (' . $refCode . ')',
-                    'topup',
-                    $refCode,
-                    $idempotencyKey,
-                    ['channel' => $channel, 'raw_response' => $request->all()]
-                );
-
-                AuditLog::log(
-                    'XENITH_TOPUP_PAID',
-                    TopupOrder::class,
-                    $topupOrder ? $topupOrder->id : $transaction->id,
-                    [],
-                    ['points' => $user->points, 'added' => $points, 'user_level' => $user->user_level, 'trx_no' => $refCode]
-                );
             }
 
-            return response()->json(['status' => true, 'message' => 'Payment successfully credited']);
+            return response()->json(['status' => true, 'message' => $isMembershipOrder ? 'Membership payment confirmed (no points added)' : 'Payment successfully credited']);
         } else {
             if ($topupOrder) {
                 $topupOrder->update(['status' => strtolower($status) ?: 'failed', 'payment_response_text' => $rawPayload]);
@@ -573,50 +635,69 @@ class PaymentController extends Controller
         if ($canSimulate && strtolower($transaction->status) === 'pending') {
             $user = User::find($transaction->user_id);
             if ($user) {
-                if ($user->isReguler()) {
-                    $user->update(['user_level' => 'pro']);
-                }
+                $isMembershipOrder = $this->isMembershipTransaction((string)$trxNo);
+                $isMembershipRenewal = str_starts_with((string)$trxNo, 'MEMBER-REN-');
 
-                if (str_starts_with((string)$trxNo, 'MEMBER-REN-')) {
-                    $durationYears = max(1, (int)Setting::get('member_duration_years', 1));
-                    $currentExp = $user->effective_expired_at;
-                    if ($currentExp && $currentExp->isFuture()) {
-                        $newExp = $currentExp->copy()->addYears($durationYears);
-                        $newAct = $user->effective_activated_at ?: now();
-                    } else {
-                        $newAct = now();
-                        $newExp = $newAct->copy()->addYears($durationYears);
+                if ($isMembershipOrder) {
+                    if ($isMembershipRenewal) {
+                        $durationYears = max(1, (int)Setting::get('member_duration_years', 1));
+                        $currentExp = $user->effective_expired_at;
+                        if ($currentExp && $currentExp->isFuture()) {
+                            $newExp = $currentExp->copy()->addYears($durationYears);
+                            $newAct = $user->effective_activated_at ?: now();
+                        } else {
+                            $newAct = now();
+                            $newExp = $newAct->copy()->addYears($durationYears);
+                        }
+                        $user->update([
+                            'activated_at' => $newAct,
+                            'expired_at' => $newExp,
+                            'masa_aktif' => 'Aktif s/d ' . $newExp->translatedFormat('d F Y'),
+                        ]);
                     }
-                    $user->update([
-                        'activated_at' => $newAct,
-                        'expired_at' => $newExp,
-                        'masa_aktif' => 'Aktif s/d ' . $newExp->translatedFormat('d F Y'),
-                    ]);
+
+                    AuditLog::log(
+                        'SIMULATED_XENITH_MEMBERSHIP_PAID',
+                        PaymentTransaction::class,
+                        $transaction->id ?? 0,
+                        [],
+                        ['membership_type' => $isMembershipRenewal ? 'renewal' : 'registration', 'added_points' => 0, 'trx_no' => $trxNo]
+                    );
+
+                    if (method_exists($transaction, 'update')) {
+                        $transaction->update(['status' => 'paid', 'points' => 0, 'payment_method' => 'SIMULATED']);
+                    }
+
+                    TopupOrder::where('order_id', $trxNo)->update(['status' => 'success', 'points_issued' => 0, 'payment_channel' => 'SIMULATED']);
+                } else {
+                    if ($user->isReguler()) {
+                        $user->update(['user_level' => 'pro']);
+                    }
+
+                    $idempotencyKey = 'topup_order_' . $trxNo;
+                    $user->creditPoints(
+                        $transaction->points,
+                        'Simulasi Topup Poin via Xenith Pay (' . $trxNo . ')',
+                        'topup',
+                        $trxNo,
+                        $idempotencyKey,
+                        ['simulated' => true]
+                    );
+
+                    AuditLog::log(
+                        'SIMULATED_XENITH_TOPUP_PAID',
+                        PaymentTransaction::class,
+                        $transaction->id ?? 0,
+                        [],
+                        ['added_points' => $transaction->points, 'user_level' => $user->user_level, 'trx_no' => $trxNo]
+                    );
+
+                    if (method_exists($transaction, 'update')) {
+                        $transaction->update(['status' => 'paid', 'payment_method' => 'SIMULATED']);
+                    }
+
+                    TopupOrder::where('order_id', $trxNo)->update(['status' => 'success', 'payment_channel' => 'SIMULATED']);
                 }
-
-                $idempotencyKey = 'topup_order_' . $trxNo;
-                $user->creditPoints(
-                    $transaction->points,
-                    'Simulasi Topup Poin via Xenith Pay (' . $trxNo . ')',
-                    'topup',
-                    $trxNo,
-                    $idempotencyKey,
-                    ['simulated' => true]
-                );
-
-                AuditLog::log(
-                    'SIMULATED_XENITH_TOPUP_PAID',
-                    PaymentTransaction::class,
-                    $transaction->id ?? 0,
-                    [],
-                    ['added_points' => $transaction->points, 'user_level' => $user->user_level, 'trx_no' => $trxNo]
-                );
-
-                if (method_exists($transaction, 'update')) {
-                    $transaction->update(['status' => 'paid', 'payment_method' => 'SIMULATED']);
-                }
-                
-                TopupOrder::where('order_id', $trxNo)->update(['status' => 'success', 'payment_channel' => 'SIMULATED']);
             }
         }
 

@@ -59,6 +59,8 @@ class FinanceController extends Controller
                     $trxStatus = $isSuccess ? 'paid' : (in_array($rawStatus, ['PENDING', 'PROCESSING']) ? 'pending' : 'failed');
                     $topupStatus = $isSuccess ? 'success' : (in_array($rawStatus, ['PENDING', 'PROCESSING']) ? 'pending' : 'failed');
                     $amt = (float)($payin['amount'] ?? $payin['initiatedAmount'] ?? $payin['totalAmount'] ?? 0);
+                    $isMembershipRef = str_starts_with((string)$ref, 'MEMBER-REG-') || str_starts_with((string)$ref, 'MEMBER-REN-');
+                    $issuedPoints = $isMembershipRef ? 0 : (int)$amt;
                     $channel = $payin['paymentChannel'] ?? $payin['paymentMethod'] ?? 'Xenith Pay';
                     $createdAt = isset($payin['createdAt']) ? \Carbon\Carbon::parse($payin['createdAt']) : now();
 
@@ -69,14 +71,15 @@ class FinanceController extends Controller
                             'transaction_no' => $ref,
                             'user_id' => Auth::id() ?: 1,
                             'amount' => $amt,
-                            'points' => (int)$amt,
+                            'points' => $issuedPoints,
                             'payment_method' => $channel,
                             'status' => $trxStatus,
                             'created_at' => $createdAt,
                         ]);
-                    } elseif ($existingTrx && $existingTrx->status !== $trxStatus) {
+                    } elseif ($existingTrx && ($existingTrx->status !== $trxStatus || ($isMembershipRef && (int)$existingTrx->points !== 0))) {
                         $existingTrx->update([
                             'status' => $trxStatus,
+                            'points' => $isMembershipRef ? 0 : $existingTrx->points,
                             'payment_method' => $channel,
                         ]);
                     }
@@ -88,17 +91,18 @@ class FinanceController extends Controller
                             'order_id' => $ref,
                             'user_id' => Auth::id() ?: 1,
                             'amount_idr' => $amt,
-                            'points_issued' => $amt,
-                            'conversion_rate' => 1,
+                            'points_issued' => $issuedPoints,
+                            'conversion_rate' => $isMembershipRef ? 0 : 1,
                             'status' => $topupStatus,
                             'payment_gateway' => 'xenith',
                             'payment_channel' => $channel,
                             'payment_response_text' => json_encode($payin),
                             'created_at' => $createdAt,
                         ]);
-                    } elseif ($existing && $existing->status !== $topupStatus) {
+                    } elseif ($existing && ($existing->status !== $topupStatus || ($isMembershipRef && (float)$existing->points_issued != 0))) {
                         $existing->update([
                             'status' => $topupStatus,
+                            'points_issued' => $isMembershipRef ? 0 : $existing->points_issued,
                             'payment_channel' => $channel,
                         ]);
                     }
@@ -304,6 +308,8 @@ class FinanceController extends Controller
                     $trxStatus = $isSuccess ? 'paid' : (in_array($rawStatus, ['PENDING', 'PROCESSING']) ? 'pending' : 'failed');
                     $topupStatus = $isSuccess ? 'success' : (in_array($rawStatus, ['PENDING', 'PROCESSING']) ? 'pending' : 'failed');
                     $amt = (float)($payin['amount'] ?? $payin['initiatedAmount'] ?? $payin['totalAmount'] ?? 0);
+                    $isMembershipRef = str_starts_with((string)$ref, 'MEMBER-REG-') || str_starts_with((string)$ref, 'MEMBER-REN-');
+                    $issuedPoints = $isMembershipRef ? 0 : (int)$amt;
                     $channel = $payin['paymentChannel'] ?? $payin['paymentMethod'] ?? 'Xenith Pay';
                     $createdAt = isset($payin['createdAt']) ? \Carbon\Carbon::parse($payin['createdAt']) : now();
 
@@ -314,15 +320,16 @@ class FinanceController extends Controller
                             'transaction_no' => $ref,
                             'user_id' => Auth::id() ?: 1,
                             'amount' => $amt,
-                            'points' => (int)$amt,
+                            'points' => $issuedPoints,
                             'payment_method' => $channel,
                             'status' => $trxStatus,
                             'created_at' => $createdAt,
                         ]);
                         $syncedCount++;
-                    } elseif ($existingTrx && $existingTrx->status !== $trxStatus) {
+                    } elseif ($existingTrx && ($existingTrx->status !== $trxStatus || ($isMembershipRef && (int)$existingTrx->points !== 0))) {
                         $existingTrx->update([
                             'status' => $trxStatus,
+                            'points' => $isMembershipRef ? 0 : $existingTrx->points,
                             'payment_method' => $channel,
                         ]);
                     }
@@ -334,17 +341,18 @@ class FinanceController extends Controller
                             'order_id' => $ref,
                             'user_id' => Auth::id() ?: 1,
                             'amount_idr' => $amt,
-                            'points_issued' => $amt,
-                            'conversion_rate' => 1,
+                            'points_issued' => $issuedPoints,
+                            'conversion_rate' => $isMembershipRef ? 0 : 1,
                             'status' => $topupStatus,
                             'payment_gateway' => 'xenith',
                             'payment_channel' => $channel,
                             'payment_response_text' => json_encode($payin),
                             'created_at' => $createdAt,
                         ]);
-                    } elseif ($existing && $existing->status !== $topupStatus) {
+                    } elseif ($existing && ($existing->status !== $topupStatus || ($isMembershipRef && (float)$existing->points_issued != 0))) {
                         $existing->update([
                             'status' => $topupStatus,
+                            'points_issued' => $isMembershipRef ? 0 : $existing->points_issued,
                             'payment_channel' => $channel,
                         ]);
                     }
