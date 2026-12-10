@@ -342,6 +342,16 @@
         $display2faSelection = $autoOpen2fa ? 'totp' : $current2faMethod;
         $totpSecret = $user->two_factor_secret ?: \App\Support\TotpAuthenticator::generateSecret(16);
         $otpAuthUri = \App\Support\TotpAuthenticator::getOtpAuthUri($user->email, $totpSecret, 'DocVerify IPPTI');
+        $newRecoveryCodes = session('new_2fa_recovery_codes', []);
+        $hasNewRecoveryCodes = is_array($newRecoveryCodes) && count($newRecoveryCodes) > 0;
+        $remainingRecoveryCount = $user->hasTwoFactorEnabled() ? $user->remainingRecoveryCodesCount() : 0;
+        $recoveryMetaPayload = [
+            'codes' => $hasNewRecoveryCodes ? array_values($newRecoveryCodes) : [],
+            'name' => (string)$user->name,
+            'email' => (string)$user->email,
+            'sk_number' => (string)($user->sk_number ?: '-'),
+            'generated_at' => now()->format('d/m/Y H:i') . ' WIB',
+        ];
     @endphp
     <div id="security-2fa" class="bg-white rounded-2xl shadow-sm border-2 {{ !$user->hasTwoFactorEnabled() ? 'border-blue-400 ring-2 ring-blue-500/15' : 'border-slate-200' }} overflow-hidden scroll-mt-24">
         <div class="p-6 space-y-5">
@@ -367,6 +377,61 @@
                     </span>
                 @endif
             </div>
+
+            @if($hasNewRecoveryCodes)
+                <!-- Inline Panel Kode Cadangan 2FA (Otomatis Tampil Saat Aktivasi / Buat Ulang) -->
+                <div class="p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <div class="p-2.5 bg-amber-500 text-white rounded-xl flex-shrink-0 shadow-xs">
+                                <i data-lucide="key-round" class="w-5 h-5"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h3 class="text-sm font-extrabold text-amber-950">Kode Cadangan 2FA (Recovery Codes) — Segera Unduh &amp; Simpan!</h3>
+                                <p class="text-xs text-amber-900 leading-relaxed">
+                                    Gunakan salah satu kode di bawah ini untuk login apabila ponsel atau aplikasi <strong>Google Authenticator</strong> Anda hilang/terhapus. Setiap kode hanya dapat digunakan <strong>1 kali</strong> dan hanya ditampilkan sekarang.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        @foreach($newRecoveryCodes as $idx => $rc)
+                            <div class="bg-white border border-amber-200 rounded-xl px-3 py-2.5 text-center shadow-2xs">
+                                <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">Kode #{{ $idx + 1 }}</span>
+                                <span class="font-mono font-black text-sm text-slate-900 tracking-wider select-all">{{ $rc }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                        <button
+                            type="button"
+                            onclick="downloadRecoveryCodes()"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition cursor-pointer"
+                        >
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Download Kode Cadangan (.txt)</span>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="copyRecoveryCodes(this)"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-xl text-xs font-bold transition cursor-pointer"
+                        >
+                            <i data-lucide="copy" class="w-4 h-4 text-amber-700"></i>
+                            <span>Salin Semua Kode</span>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="printRecoveryCodes()"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                        >
+                            <i data-lucide="printer" class="w-4 h-4 text-slate-500"></i>
+                            <span>Cetak</span>
+                        </button>
+                    </div>
+                </div>
+            @endif
 
             <form action="/admin/profile/2fa" method="POST" class="space-y-5">
                 @csrf
@@ -449,6 +514,32 @@
                     </button>
                 </div>
             </form>
+
+            @if($user->hasTwoFactorEnabled())
+                <!-- Status & Regenerate Kode Cadangan 2FA -->
+                <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/80 p-4 rounded-xl border border-slate-200/80">
+                    <div class="flex items-start gap-2.5">
+                        <i data-lucide="key-round" class="w-4.5 h-4.5 text-amber-600 flex-shrink-0 mt-0.5"></i>
+                        <div class="text-xs space-y-0.5">
+                            <p class="font-extrabold text-slate-800">
+                                Kode Cadangan 2FA (Recovery Codes):
+                                <span class="{{ $remainingRecoveryCount > 0 ? 'text-emerald-700' : 'text-rose-600' }} font-mono">{{ $remainingRecoveryCount }} kode aktif tersisa</span>
+                            </p>
+                            <p class="text-[11px] text-slate-500">Gunakan kode cadangan saat login jika ponsel atau aplikasi Google Authenticator Anda hilang/tidak bisa diakses.</p>
+                        </div>
+                    </div>
+                    <form action="/admin/profile/2fa/recovery-codes" method="POST" onsubmit="return confirm('Buat 8 kode cadangan 2FA baru? Kode cadangan lama yang belum dipakai akan otomatis dinonaktifkan.')" class="flex-shrink-0">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-extrabold transition cursor-pointer"
+                        >
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-700"></i>
+                            <span>Buat Ulang &amp; Download Kode Cadangan</span>
+                        </button>
+                    </form>
+                </div>
+            @endif
         </div>
     </div>
 
@@ -554,7 +645,180 @@
     @endif
 </div>
 
+@if($hasNewRecoveryCodes)
+    <!-- ========================================================== -->
+    <!-- POPUP OTOMATIS KODE CADANGAN 2FA (RECOVERY CODES DOWNLOAD) -->
+    <!-- ========================================================== -->
+    <div id="recovery-codes-data" class="hidden" data-payload="{{ json_encode($recoveryMetaPayload) }}"></div>
+    <div id="modal-2fa-recovery-codes" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-emerald-200 overflow-hidden">
+            <div class="bg-gradient-to-r from-emerald-700 via-teal-700 to-slate-900 p-6 text-white relative">
+                <button
+                    type="button"
+                    onclick="closeRecoveryCodesModal()"
+                    class="absolute top-4 right-4 p-1.5 text-emerald-100 hover:text-white hover:bg-white/15 rounded-lg transition cursor-pointer"
+                    title="Tutup"
+                >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mb-3">
+                    <i data-lucide="key-round" class="w-6 h-6 text-amber-300"></i>
+                </div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black uppercase tracking-wider mb-1">
+                    2FA Google Authenticator Aktif
+                </span>
+                <h3 class="text-xl font-extrabold tracking-tight leading-snug">
+                    Simpan &amp; Download Kode Cadangan 2FA
+                </h3>
+                <p class="text-xs text-emerald-100 mt-1.5 leading-relaxed">
+                    Simpan 8 kode cadangan di bawah ini di tempat yang aman. Jika HP Anda hilang atau aplikasi Google Authenticator terhapus, Anda tetap bisa masuk menggunakan kode ini (1 kode untuk 1 kali login).
+                </p>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <div class="grid grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                    @foreach($newRecoveryCodes as $idx => $rc)
+                        <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-center">
+                            <span class="text-[9px] font-bold text-slate-400 uppercase mr-1">{{ $idx + 1 }}.</span>
+                            <span class="font-mono font-black text-sm text-slate-900 tracking-wider select-all">{{ $rc }}</span>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900 flex items-start gap-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"></i>
+                    <span><strong>Penting:</strong> Demi keamanan, kode cadangan ini hanya ditampilkan satu kali. Silakan klik tombol <strong>Download Kode Cadangan (.txt)</strong> sekarang sebelum menutup jendela ini.</span>
+                </div>
+
+                <div class="flex flex-col gap-2.5">
+                    <button
+                        type="button"
+                        onclick="downloadRecoveryCodes()"
+                        class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-extrabold text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Download Kode Cadangan (.txt)</span>
+                    </button>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button
+                            type="button"
+                            onclick="copyRecoveryCodes(this)"
+                            class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Salin Kode</span>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="closeRecoveryCodesModal()"
+                            class="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs transition cursor-pointer"
+                        >
+                            Saya Sudah Menyimpan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endif
+
 <script>
+    function getRecoveryPayload() {
+        const el = document.getElementById('recovery-codes-data');
+        if (!el || !el.dataset.payload) return null;
+        try {
+            return JSON.parse(el.dataset.payload);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function buildRecoveryTextContent(payload) {
+        const lines = [
+            '================================================================',
+            'DOCVERIFY IPPTI — KODE CADANGAN 2FA (GOOGLE AUTHENTICATOR)',
+            'Ikatan Penerjemah dan Pengalih Bahasa Tersumpah di Indonesia',
+            '================================================================',
+            '',
+            'Nama Pengguna    : ' + payload.name,
+            'No. Anggota IPPTI: ' + payload.sk_number,
+            'Email Akun       : ' + payload.email,
+            'Tanggal Dibuat   : ' + payload.generated_at,
+            '',
+            'DAFTAR 8 KODE CADANGAN (SEKALI PAKAI):',
+            '----------------------------------------------------------------',
+        ];
+        (payload.codes || []).forEach((code, idx) => {
+            lines.push('  ' + (idx + 1) + '. ' + code);
+        });
+        lines.push(
+            '----------------------------------------------------------------',
+            '',
+            'PETUNJUK PENTING:',
+            '- Simpan file ini di tempat yang aman (jangan dibagikan ke orang lain).',
+            '- Setiap kode hanya dapat dipakai 1 kali untuk login jika HP/Google',
+            '  Authenticator Anda hilang atau tidak dapat diakses.',
+            '- Anda dapat membuat ulang kode cadangan baru kapan saja melalui menu',
+            '  Profil & Layanan -> Keamanan Login & 2FA di https://ver.ippti.or.id',
+            '================================================================'
+        );
+        return lines.join('\r\n');
+    }
+
+    function downloadRecoveryCodes() {
+        const payload = getRecoveryPayload();
+        if (!payload || !payload.codes || !payload.codes.length) return;
+        const text = buildRecoveryTextContent(payload);
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const slug = (payload.sk_number && payload.sk_number !== '-')
+            ? payload.sk_number.replace(/[^A-Za-z0-9_-]/g, '')
+            : payload.email.replace(/[^A-Za-z0-9_-]/g, '_');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'DocVerify-IPPTI-Kode-Cadangan-2FA-' + slug + '.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function copyRecoveryCodes(btnEl) {
+        const payload = getRecoveryPayload();
+        if (!payload || !payload.codes || !payload.codes.length) return;
+        const text = payload.codes.join('\n');
+        navigator.clipboard.writeText(text).then(() => {
+            if (btnEl) {
+                const orig = btnEl.innerHTML;
+                btnEl.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> <span>Tersalin!</span>';
+                if (window.lucide) lucide.createIcons();
+                setTimeout(() => {
+                    btnEl.innerHTML = orig;
+                    if (window.lucide) lucide.createIcons();
+                }, 2000);
+            }
+        }).catch(() => {
+            alert('Kode cadangan:\n' + text);
+        });
+    }
+
+    function printRecoveryCodes() {
+        const payload = getRecoveryPayload();
+        if (!payload || !payload.codes || !payload.codes.length) return;
+        const w = window.open('', '_blank', 'width=640,height=640');
+        if (!w) return;
+        const safeText = buildRecoveryTextContent(payload).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        w.document.write('<html><head><title>Kode Cadangan 2FA DocVerify IPPTI</title></head><body style="font-family:monospace;padding:24px;white-space:pre-wrap;font-size:13px;line-height:1.6;">' + safeText + '</body></html>');
+        w.document.close();
+        w.focus();
+        w.print();
+    }
+
+    function closeRecoveryCodesModal() {
+        const modal = document.getElementById('modal-2fa-recovery-codes');
+        if (modal) modal.classList.add('hidden');
+    }
+
     function previewImage(input) {
         const file = input.files[0];
         if (file) {

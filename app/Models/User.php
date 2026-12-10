@@ -24,6 +24,7 @@ class User extends Authenticatable
         'password',
         'two_factor_method',
         'two_factor_secret',
+        'two_factor_recovery_codes',
         'two_factor_otp_code',
         'two_factor_otp_expires_at',
         'sk_number',
@@ -62,6 +63,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'two_factor_secret',
+        'two_factor_recovery_codes',
         'two_factor_otp_code',
     ];
 
@@ -238,41 +240,151 @@ class User extends Authenticatable
     }
 
     /**
-     * Verifikasi kode 2FA (mendukung Google Authenticator TOTP maupun OTP Email/WhatsApp)
+     * Generate single-use 2FA recovery/backup codes (e.g. ABCD-EF23), store HMAC hashes in DB,
+     * and return the plaintext codes once for immediate display & download.
      */
-    public function verifyTwoFactorCode(string $code): bool
+    public function generateTwoFactorRecoveryCodes(int $count = 8): array
     {
-        $cleanCode = preg_replace('/[^0-9]/', '', trim($code));
-        if (strlen($cleanCode) !== 6) {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $maxIdx = strlen($alphabet) - 1;
+        $plainCodes = [];
+        $hashedCodes = [];
+        $appKey = (string)config('app.key', 'docverify-ippti-2fa');
+
+        for ($i = 0; $i < $count; $i++) {
+            $part1 = '';
+            $part2 = '';
+            for ($j = 0; $j < 4; $j++) {
+                $part1 .= $alphabet[random_int(0, $maxIdx)];
+                $part2 .= $alphabet[random_int(0, $maxIdx)];
+            }
+            $formatted = $part1 . '-' . $part2;
+            $plainCodes[] = $formatted;
+            $hashedCodes[] = hash_hmac('sha256', $part1 . $part2, $appKey);
+        }
+
+        $json = json_encode($hashedCodes);
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'two_factor_recovery_codes')) {
+                \Illuminate\Support\Facades\DB::table('users')
+                    ->where('id', $this->id)
+                    ->update(['two_factor_recovery_codes' => $json]);
+                $this->two_factor_recovery_codes = $json;
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        return $plainCodes;
+    }
+
+    /**
+     * Return count of remaining unused 2FA recovery codes.
+     */
+    public function remainingRecoveryCodesCount(): int
+    {
+        if (empty($this->two_factor_recovery_codes)) {
+            return 0;
+        }
+        $decoded = json_decode((string)$this->two_factor_recovery_codes, true);
+        return is_array($decoded) ? count($decoded) : 0;
+    }
+
+    /**
+     * Validate and consume a single-use 2FA recovery code.
+     */
+    public function useRecoveryCode(string $code): bool
+    {
+        if (empty($this->two_factor_recovery_codes)) {
             return false;
         }
 
+        $normalized = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', trim($code)));
+        if (strlen($normalized) !== 8) {
+            return false;
+        }
+
+        $storedHashes = json_decode((string)$this->two_factor_recovery_codes, true);
+        if (!is_array($storedHashes) || empty($storedHashes)) {
+            return false;
+        }
+
+        $appKey = (string)config('app.key', 'docverify-ippti-2fa');
+        $candidateHash = hash_hmac('sha256', $normalized, $appKey);
+
+        $matchedIndex = null;
+        foreach ($storedHashes as $idx => $storedHash) {
+            if (is_string($storedHash) && hash_equals($storedHash, $candidateHash)) {
+                $matchedIndex = $idx;
+                break;
+            }
+        }
+
+        if ($matchedIndex === null) {
+            return false;
+        }
+
+        unset($storedHashes[$matchedIndex]);
+        $updatedJson = json_encode(array_values($storedHashes));
+
+        try {
+            \Illuminate\Support\Facades\DB::table('users')
+                ->where('id', $this->id)
+                ->update(['two_factor_recovery_codes' => $updatedJson]);
+            $this->two_factor_recovery_codes = $updatedJson;
+        } catch (\Throwable $e) {}
+
+        return true;
+    }
+
+    /**
+     * Verifikasi kode 2FA dan kembalikan jenis metode yang cocok ('totp', 'recovery', 'otp', atau null).
+     */
+    public function verifyTwoFactorCodeWithType(string $code): ?string
+    {
+        $raw = trim($code);
+        $cleanDigits = preg_replace('/[^0-9]/', '', $raw);
         $method = strtolower((string)($this->two_factor_method ?? 'none'));
 
-        // 1. Jika metode TOTP (Google Authenticator), cek dengan TotpAuthenticator
-        if ($method === 'totp' && !empty($this->two_factor_secret)) {
-            if (\App\Support\TotpAuthenticator::verifyCode($this->two_factor_secret, $cleanCode)) {
-                return true;
+        // 1. Jika metode TOTP (Google Authenticator), cek 6-digit TOTP terlebih dahulu
+        if (strlen($cleanDigits) === 6 && preg_match('/^[0-9\s\-]+$/', $raw)) {
+            if ($method === 'totp' && !empty($this->two_factor_secret)) {
+                if (\App\Support\TotpAuthenticator::verifyCode($this->two_factor_secret, $cleanDigits)) {
+                    return 'totp';
+                }
+            }
+
+            // 2. Cek kode OTP Email / WhatsApp jika masih berlaku
+            if (!empty($this->two_factor_otp_code) && !empty($this->two_factor_otp_expires_at)) {
+                $exp = \Carbon\Carbon::parse($this->two_factor_otp_expires_at);
+                if ($exp->isFuture() && \Illuminate\Support\Facades\Hash::check($cleanDigits, $this->two_factor_otp_code)) {
+                    try {
+                        \Illuminate\Support\Facades\DB::table('users')
+                            ->where('id', $this->id)
+                            ->update([
+                                'two_factor_otp_code' => null,
+                                'two_factor_otp_expires_at' => null,
+                            ]);
+                    } catch (\Throwable $e) {}
+                    return 'otp';
+                }
             }
         }
 
-        // 2. Cek kode OTP Email / WhatsApp jika masih berlaku
-        if (!empty($this->two_factor_otp_code) && !empty($this->two_factor_otp_expires_at)) {
-            $exp = \Carbon\Carbon::parse($this->two_factor_otp_expires_at);
-            if ($exp->isFuture() && \Illuminate\Support\Facades\Hash::check($cleanCode, $this->two_factor_otp_code)) {
-                try {
-                    \Illuminate\Support\Facades\DB::table('users')
-                        ->where('id', $this->id)
-                        ->update([
-                            'two_factor_otp_code' => null,
-                            'two_factor_otp_expires_at' => null,
-                        ]);
-                } catch (\Throwable $e) {}
-                return true;
-            }
+        // 3. Cek kode cadangan (Recovery Code 8 karakter, format XXXX-XXXX)
+        if ($method === 'totp' && $this->useRecoveryCode($raw)) {
+            return 'recovery';
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * Verifikasi kode 2FA (mendukung Google Authenticator TOTP, Kode Cadangan, maupun OTP)
+     */
+    public function verifyTwoFactorCode(string $code): bool
+    {
+        return $this->verifyTwoFactorCodeWithType($code) !== null;
     }
 
     /**

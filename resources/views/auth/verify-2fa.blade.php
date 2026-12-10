@@ -25,10 +25,10 @@
             <span>Verifikasi Dua Langkah (2FA)</span>
         </div>
 
-        <h2 class="mt-3 text-2xl font-extrabold text-white">
+        <h2 id="verify-heading" class="mt-3 text-2xl font-extrabold text-white">
             Verifikasi Google Authenticator
         </h2>
-        <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">
+        <p id="verify-desc" class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">
             Buka aplikasi <strong class="text-white">Google Authenticator</strong> / Authy di ponsel Anda dan masukkan 6-digit kode verifikasi untuk akun <strong class="text-emerald-400">{{ $maskedEmail ?? '' }}</strong>.
         </p>
     </div>
@@ -50,7 +50,7 @@
             <form action="/login/2fa" method="POST" class="space-y-5">
                 @csrf
                 <div>
-                    <label for="code" class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 text-center">
+                    <label id="code-label" for="code" class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 text-center">
                         Kode Google Authenticator (6 Digit)
                     </label>
                     <input
@@ -58,13 +58,12 @@
                         name="code"
                         type="text"
                         inputmode="numeric"
-                        pattern="[0-9]*"
-                        maxlength="6"
+                        maxlength="12"
                         required
                         autofocus
                         autocomplete="one-time-code"
                         placeholder="000000"
-                        class="block w-full px-4 py-3.5 border border-slate-700 rounded-xl bg-slate-950/80 text-white text-center text-2xl font-black tracking-[0.5em] font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+                        class="block w-full px-4 py-3.5 border border-slate-700 rounded-xl bg-slate-950/80 text-white text-center text-2xl font-black tracking-[0.4em] font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
                     />
                 </div>
 
@@ -77,10 +76,21 @@
                 </button>
             </form>
 
-            <div class="pt-4 border-t border-slate-800 flex items-center justify-center text-xs">
-                <a href="/login" class="text-slate-400 hover:text-slate-200 font-semibold hover:underline">
-                    Kembali ke Login
-                </a>
+            <div class="pt-4 border-t border-slate-800 space-y-3 text-center text-xs">
+                <button
+                    type="button"
+                    id="btn-toggle-recovery"
+                    onclick="toggleRecoveryMode()"
+                    class="text-amber-400 hover:text-amber-300 font-bold hover:underline cursor-pointer inline-flex items-center gap-1.5"
+                >
+                    <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                    <span id="toggle-recovery-text">HP hilang? Masuk menggunakan Kode Cadangan (Recovery Code)</span>
+                </button>
+                <div>
+                    <a href="/login" class="text-slate-400 hover:text-slate-200 font-semibold hover:underline">
+                        Kembali ke Login
+                    </a>
+                </div>
             </div>
         </div>
 
@@ -91,6 +101,38 @@
 
     <script>
         lucide.createIcons();
+        let isRecoveryMode = false;
+
+        function toggleRecoveryMode() {
+            isRecoveryMode = !isRecoveryMode;
+            const input = document.getElementById('code');
+            const label = document.getElementById('code-label');
+            const heading = document.getElementById('verify-heading');
+            const desc = document.getElementById('verify-desc');
+            const toggleText = document.getElementById('toggle-recovery-text');
+
+            input.value = '';
+            if (isRecoveryMode) {
+                heading.innerText = 'Masuk dengan Kode Cadangan';
+                desc.innerHTML = 'Masukkan salah satu <strong class="text-amber-300">Kode Cadangan 2FA (8 karakter)</strong> yang pernah Anda unduh saat aktivasi Google Authenticator.';
+                label.innerText = 'Kode Cadangan 2FA (Format: XXXX-XXXX)';
+                input.setAttribute('inputmode', 'text');
+                input.setAttribute('placeholder', 'ABCD-EF23');
+                input.classList.remove('tracking-[0.4em]');
+                input.classList.add('tracking-[0.2em]');
+                toggleText.innerText = 'Kembali gunakan Kode 6-Digit Google Authenticator';
+            } else {
+                heading.innerText = 'Verifikasi Google Authenticator';
+                desc.innerHTML = 'Buka aplikasi <strong class="text-white">Google Authenticator</strong> / Authy di ponsel Anda dan masukkan 6-digit kode verifikasi untuk akun <strong class="text-emerald-400">{{ $maskedEmail ?? '' }}</strong>.';
+                label.innerText = 'Kode Google Authenticator (6 Digit)';
+                input.setAttribute('inputmode', 'numeric');
+                input.setAttribute('placeholder', '000000');
+                input.classList.remove('tracking-[0.2em]');
+                input.classList.add('tracking-[0.4em]');
+                toggleText.innerText = 'HP hilang? Masuk menggunakan Kode Cadangan (Recovery Code)';
+            }
+            input.focus();
+        }
     </script>
 </body>
 </html>

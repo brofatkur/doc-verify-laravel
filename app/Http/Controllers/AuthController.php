@@ -93,9 +93,9 @@ class AuthController extends Controller
     public function verifyTwoFactor(Request $request)
     {
         $request->validate([
-            'code' => 'required|string|min:6|max:10',
+            'code' => 'required|string|min:6|max:20',
         ], [
-            'code.required' => 'Kode verifikasi 6-digit wajib diisi.',
+            'code.required' => 'Kode verifikasi 6-digit atau kode cadangan wajib diisi.',
         ]);
 
         $userId = $request->session()->get('2fa_pending_user_id');
@@ -117,17 +117,28 @@ class AuthController extends Controller
             return redirect('/login');
         }
 
-        if ($user->verifyTwoFactorCode($request->code)) {
+        $verifiedType = $user->verifyTwoFactorCodeWithType($request->code);
+        if ($verifiedType !== null) {
             \Illuminate\Support\Facades\RateLimiter::clear($throttleKey);
             $request->session()->forget(['2fa_pending_user_id', '2fa_pending_expires']);
 
             Auth::login($user);
             $request->session()->regenerate();
 
-            \App\Models\AuditLog::log('LOGIN_2FA_VERIFIED', User::class, $user->id, null, [
-                'method' => $user->two_factor_method,
+            $auditAction = $verifiedType === 'recovery' ? 'LOGIN_2FA_RECOVERY_CODE_USED' : 'LOGIN_2FA_VERIFIED';
+            \App\Models\AuditLog::log($auditAction, User::class, $user->id, null, [
+                'method' => $verifiedType,
+                'remaining_recovery_codes' => $user->remainingRecoveryCodesCount(),
                 'ip' => $request->ip(),
             ]);
+
+            if ($verifiedType === 'recovery') {
+                $remaining = $user->remainingRecoveryCodesCount();
+                return redirect()->intended('/admin')->with(
+                    'success',
+                    "Login berhasil menggunakan Kode Cadangan 2FA. Sisa kode cadangan aktif Anda: {$remaining} kode. Anda dapat membuat ulang kode cadangan kapan saja di menu Profil."
+                );
+            }
 
             return redirect()->intended('/admin');
         }
@@ -135,7 +146,7 @@ class AuthController extends Controller
         \Illuminate\Support\Facades\RateLimiter::hit($throttleKey, 60);
 
         return back()->withErrors([
-            'code' => 'Kode verifikasi 2FA tidak valid atau sudah kadaluarsa.',
+            'code' => 'Kode Google Authenticator atau Kode Cadangan tidak valid / sudah digunakan.',
         ]);
     }
 
@@ -200,8 +211,17 @@ class AuthController extends Controller
                 'two_factor_secret' => $secret,
             ]);
 
-            \App\Models\AuditLog::log('ENABLE_2FA_TOTP', User::class, $user->id, null, ['method' => 'totp']);
-            return back()->with('success', 'Keamanan 2FA Google Authenticator berhasil diaktifkan pada akun Anda!');
+            // Otomatis generate 8 kode cadangan 2FA sekali pakai untuk langsung ditampilkan & diunduh
+            $recoveryCodes = $user->generateTwoFactorRecoveryCodes(8);
+
+            \App\Models\AuditLog::log('ENABLE_2FA_TOTP', User::class, $user->id, null, [
+                'method' => 'totp',
+                'recovery_codes_generated' => count($recoveryCodes),
+            ]);
+
+            return redirect('/admin/profile#security-2fa')
+                ->with('success', 'Keamanan 2FA Google Authenticator berhasil diaktifkan! Segera unduh dan simpan 8 Kode Cadangan Anda di tempat yang aman.')
+                ->with('new_2fa_recovery_codes', $recoveryCodes);
         }
 
         if ($method === 'otp') {
@@ -213,14 +233,42 @@ class AuthController extends Controller
             return back()->with('success', 'Keamanan 2FA Kode OTP (via Email & WhatsApp Kirimdev.com) berhasil diaktifkan pada akun Anda!');
         }
 
-        $user->update([
+        $disableData = [
             'two_factor_method' => 'none',
             'two_factor_otp_code' => null,
             'two_factor_otp_expires_at' => null,
-        ]);
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'two_factor_recovery_codes')) {
+            $disableData['two_factor_recovery_codes'] = null;
+        }
+        $user->update($disableData);
 
         \App\Models\AuditLog::log('DISABLE_2FA', User::class, $user->id, null, ['method' => 'none']);
         return back()->with('success', 'Verifikasi 2FA telah dinonaktifkan.');
+    }
+
+    public function regenerateTwoFactorRecoveryCodes(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect('/login');
+        }
+
+        if (!$user->hasTwoFactorEnabled()) {
+            return redirect('/admin/profile#security-2fa')->withErrors([
+                'totp_verify_code' => 'Aktifkan 2FA Google Authenticator terlebih dahulu sebelum membuat kode cadangan.',
+            ]);
+        }
+
+        $recoveryCodes = $user->generateTwoFactorRecoveryCodes(8);
+
+        \App\Models\AuditLog::log('REGENERATE_2FA_RECOVERY_CODES', User::class, $user->id, null, [
+            'recovery_codes_generated' => count($recoveryCodes),
+        ]);
+
+        return redirect('/admin/profile#security-2fa')
+            ->with('success', '8 Kode Cadangan 2FA baru berhasil dibuat (kode lama dinonaktifkan). Silakan unduh dan simpan sekarang.')
+            ->with('new_2fa_recovery_codes', $recoveryCodes);
     }
 
     public function register()

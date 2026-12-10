@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/profile', [AdminController::class, 'profile']);
     Route::post('/admin/profile', [AuthController::class, 'updateProfile']);
     Route::post('/admin/profile/2fa', [AuthController::class, 'updateTwoFactorSettings']);
+    Route::post('/admin/profile/2fa/recovery-codes', [AuthController::class, 'regenerateTwoFactorRecoveryCodes']);
 
     // Document Management
     Route::get('/admin/documents/new', [AdminController::class, 'createDocument']);
