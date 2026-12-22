@@ -554,15 +554,30 @@
                     </div>
                 </div>
 
+                @php
+                    $masterLangDirections = isset($languageDirections) ? $languageDirections : \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+                @endphp
                 <div>
-                    <label for="modal-language-services" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Layanan Pasangan / Arah Bahasa</label>
-                    <input
-                        id="modal-language-services"
-                        name="language_services"
-                        type="text"
-                        placeholder="Contoh: Indonesia - Inggris, Inggris - Indonesia"
-                        class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-850 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                    />
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Layanan Pasangan / Arah Bahasa (Master Data Baku)</label>
+                        <a href="/admin/language-directions" target="_blank" class="text-[10px] font-bold text-emerald-600 hover:underline">Kelola Master Arah Bahasa</a>
+                    </div>
+                    <input type="hidden" name="language_services_submitted" value="1" />
+                    <div id="modal-lang-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2.5 border border-slate-200 rounded-xl bg-slate-50/80">
+                        @foreach($masterLangDirections as $dir)
+                            <label class="modal-lang-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 cursor-pointer transition select-none text-xs font-semibold">
+                                <input
+                                    type="checkbox"
+                                    name="language_services[]"
+                                    value="{{ $dir->name }}"
+                                    onchange="refreshLangBoxStyles('modal-lang-grid')"
+                                    class="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer flex-shrink-0"
+                                />
+                                <span>{{ $dir->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p id="modal-lang-summary" class="text-[10px] text-slate-500 mt-1">Pilih 1 atau lebih arah bahasa baku sesuai SK Menteri Hukum RI.</p>
                 </div>
 
                 <div>
@@ -839,7 +854,7 @@
         document.getElementById('modal-sk').value = '';
         if (document.getElementById('modal-no-sk-kemenkum')) document.getElementById('modal-no-sk-kemenkum').value = '';
         if (document.getElementById('modal-tgl-sk')) document.getElementById('modal-tgl-sk').value = '';
-        if (document.getElementById('modal-language-services')) document.getElementById('modal-language-services').value = '';
+        setLangCheckboxesFromText('modal-lang-grid', '');
         if (document.getElementById('modal-masa-aktif')) document.getElementById('modal-masa-aktif').value = 'Seumur Hidup';
         if (document.getElementById('modal-sk-lengkap')) document.getElementById('modal-sk-lengkap').value = '';
         if (document.getElementById('modal-verification-status')) document.getElementById('modal-verification-status').value = 'approved';
@@ -865,7 +880,7 @@
             document.getElementById('modal-sk').value = data.sk_number || '';
             if (document.getElementById('modal-no-sk-kemenkum')) document.getElementById('modal-no-sk-kemenkum').value = data.no_sk_kemenkum || '';
             if (document.getElementById('modal-tgl-sk')) document.getElementById('modal-tgl-sk').value = data.tgl_sk || '';
-            if (document.getElementById('modal-language-services')) document.getElementById('modal-language-services').value = data.language_services || '';
+            setLangCheckboxesFromText('modal-lang-grid', data.language_services || '');
             if (document.getElementById('modal-masa-aktif')) document.getElementById('modal-masa-aktif').value = data.masa_aktif || 'Seumur Hidup';
             if (document.getElementById('modal-sk-lengkap')) document.getElementById('modal-sk-lengkap').value = data.sk_lengkap || '';
             if (document.getElementById('modal-verification-status')) document.getElementById('modal-verification-status').value = data.verification_status || 'approved';
@@ -1083,6 +1098,49 @@
         document.getElementById('topup-points-input').value = val;
     }
 
+    function normalizeLangKeyJs(str) {
+        return (str || '')
+            .toLowerCase()
+            .replace(/[–—]/g, '-')
+            .replace(/perancis/g, 'prancis')
+            .replace(/\s*-\s*/g, '-')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function refreshLangBoxStyles(containerId) {
+        const box = document.getElementById(containerId);
+        if (!box) return;
+        const selected = [];
+        box.querySelectorAll('label').forEach(lbl => {
+            const cb = lbl.querySelector('input[type="checkbox"]');
+            if (cb && cb.checked) {
+                selected.push(cb.value);
+                lbl.className = 'modal-lang-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-emerald-500 bg-emerald-50 text-emerald-900 cursor-pointer transition select-none text-xs font-bold';
+            } else {
+                lbl.className = 'modal-lang-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 cursor-pointer transition select-none text-xs font-semibold';
+            }
+        });
+        const summaryEl = document.getElementById(containerId === 'verify-lang-grid' ? 'verify-lang-summary' : 'modal-lang-summary');
+        if (summaryEl) {
+            summaryEl.innerHTML = selected.length > 0
+                ? '<strong>Terpilih (' + selected.length + '):</strong> ' + selected.join(', ')
+                : 'Pilih 1 atau lebih arah bahasa baku sesuai SK Menteri Hukum RI.';
+        }
+    }
+
+    function setLangCheckboxesFromText(containerId, rawText) {
+        const box = document.getElementById(containerId);
+        if (!box) return;
+        const normFull = normalizeLangKeyJs(rawText);
+        const parts = (rawText || '').split(/[,;\r\n&]+|\s+dan\s+/i).map(normalizeLangKeyJs).filter(Boolean);
+        box.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            const key = normalizeLangKeyJs(cb.value);
+            cb.checked = !!(normFull && (parts.includes(key) || normFull.includes(key)));
+        });
+        refreshLangBoxStyles(containerId);
+    }
+
     function openVerifyMemberModal(applicant) {
         const todayStr = new Date().toISOString().split('T')[0];
         const nextYearDate = new Date();
@@ -1095,7 +1153,7 @@
         document.getElementById('verify-sk-number').value = applicant.sk_number || '';
         document.getElementById('verify-no-sk-kemenkum').value = applicant.no_sk_kemenkum || '';
         document.getElementById('verify-tgl-sk').value = applicant.tgl_sk || '';
-        document.getElementById('verify-language-services').value = applicant.language_services || '';
+        setLangCheckboxesFromText('verify-lang-grid', applicant.language_services || '');
         if (document.getElementById('verify-activated-at')) document.getElementById('verify-activated-at').value = todayStr;
         if (document.getElementById('verify-expired-at')) document.getElementById('verify-expired-at').value = nextYearStr;
         document.getElementById('modal-verify-member').classList.remove('hidden');
@@ -1199,16 +1257,28 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label for="verify-language-services" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
-                        Pasangan / Arah Bahasa Tersumpah
-                    </label>
-                    <input
-                        type="text"
-                        id="verify-language-services"
-                        name="language_services"
-                        required
-                        class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-900 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
-                    />
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider">
+                            Pasangan / Arah Bahasa Tersumpah (Master Data Baku)
+                        </label>
+                        <a href="/admin/language-directions" target="_blank" class="text-[10px] font-bold text-emerald-600 hover:underline">Kelola Master Arah Bahasa</a>
+                    </div>
+                    <input type="hidden" name="language_services_submitted" value="1" />
+                    <div id="verify-lang-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2.5 border border-slate-200 rounded-xl bg-slate-50/80">
+                        @foreach($masterLangDirections as $dir)
+                            <label class="modal-lang-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 cursor-pointer transition select-none text-xs font-semibold">
+                                <input
+                                    type="checkbox"
+                                    name="language_services[]"
+                                    value="{{ $dir->name }}"
+                                    onchange="refreshLangBoxStyles('verify-lang-grid')"
+                                    class="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer flex-shrink-0"
+                                />
+                                <span>{{ $dir->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p id="verify-lang-summary" class="text-[10px] text-slate-500 mt-1">Centang arah bahasa resmi sesuai salinan SK Menteri Hukum RI.</p>
                 </div>
 
                 <div>

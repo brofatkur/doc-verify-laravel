@@ -526,31 +526,71 @@
                                 />
                             </div>
 
-                            <div class="sm:col-span-2">
-                                <label for="language_services" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                                    Pasangan / Arah Bahasa Tersumpah <span class="text-rose-400">*</span>
-                                </label>
-                                <input
-                                    id="language_services"
-                                    name="language_services"
-                                    type="text"
-                                    value="{{ !$isClaimMode ? old('language_services') : '' }}"
-                                    required
-                                    class="appearance-none block w-full px-3.5 py-2.5 border border-slate-800 rounded-xl bg-slate-950/60 placeholder-slate-600 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm font-semibold transition-all duration-200"
-                                    placeholder="Contoh: Indonesia - Inggris, Inggris - Indonesia"
-                                />
-                                <div class="flex flex-wrap gap-1.5 mt-2">
-                                    <span class="text-[10px] text-slate-400 font-semibold self-center mr-1">Pilih Cepat:</span>
-                                    @foreach(['Indonesia - Inggris, Inggris - Indonesia', 'Indonesia - Mandarin, Mandarin - Indonesia', 'Indonesia - Jepang, Jepang - Indonesia', 'Indonesia - Arab, Arab - Indonesia', 'Indonesia - Belanda, Belanda - Indonesia', 'Indonesia - Jerman, Jerman - Indonesia', 'Indonesia - Prancis, Prancis - Indonesia'] as $presetLang)
-                                        <button
-                                            type="button"
-                                            onclick="document.getElementById('language_services').value = '{{ $presetLang }}'"
-                                            class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500/40 text-[10px] font-semibold text-slate-300 hover:text-emerald-300 transition cursor-pointer"
-                                        >
-                                            {{ explode(',', $presetLang)[0] }}
-                                        </button>
-                                    @endforeach
+                            @php
+                                $oldRegLangs = !$isClaimMode ? old('language_services', []) : [];
+                                if (is_string($oldRegLangs)) {
+                                    $oldRegLangs = \App\Models\LanguageDirection::matchFromString($oldRegLangs);
+                                }
+                                if (!is_array($oldRegLangs)) {
+                                    $oldRegLangs = [];
+                                }
+                            @endphp
+                            <div class="sm:col-span-2 space-y-2.5">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                                        Pasangan / Arah Bahasa Tersumpah (Pilihan Baku IPPTI) <span class="text-rose-400">*</span>
+                                    </label>
+                                    <span id="reg-lang-count" class="text-[11px] font-bold text-emerald-400">
+                                        {{ count($oldRegLangs) }} dipilih
+                                    </span>
                                 </div>
+
+                                @if(isset($languageDirections) && count($languageDirections) > 0)
+                                    <div class="relative">
+                                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                        <input
+                                            type="text"
+                                            id="reg-lang-filter"
+                                            oninput="filterRegLangOptions(this.value)"
+                                            placeholder="Filter daftar arah bahasa (misal: Inggris, Mandarin, Arab)..."
+                                            class="w-full pl-8 pr-3 py-2 border border-slate-800 rounded-xl bg-slate-950/70 placeholder-slate-600 text-slate-200 text-xs focus:outline-none focus:border-emerald-500 transition"
+                                        />
+                                    </div>
+
+                                    <div id="reg-lang-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto p-3 border border-slate-800 rounded-xl bg-slate-950/60">
+                                        @foreach($languageDirections as $dir)
+                                            @php $isChecked = in_array($dir->name, $oldRegLangs, true); @endphp
+                                            <label
+                                                data-lang-label="{{ strtolower($dir->name) }}"
+                                                class="reg-lang-item flex items-center gap-2.5 px-3 py-2 rounded-lg border cursor-pointer transition select-none {{ $isChecked ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200' : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:text-white' }}"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    name="language_services[]"
+                                                    value="{{ $dir->name }}"
+                                                    onchange="updateRegLangSummary()"
+                                                    {{ $isChecked ? 'checked' : '' }}
+                                                    class="w-4 h-4 rounded accent-emerald-500 cursor-pointer flex-shrink-0"
+                                                />
+                                                <span class="text-xs font-semibold leading-tight">{{ $dir->name }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+
+                                    <div id="reg-lang-preview" class="text-[11px] text-slate-400 bg-slate-950/50 border border-slate-800/80 rounded-lg px-3 py-2">
+                                        <span class="font-bold text-slate-300">Terpilih sesuai SK:</span>
+                                        <span id="reg-lang-preview-text" class="text-emerald-300 font-semibold">
+                                            {{ count($oldRegLangs) > 0 ? implode(', ', $oldRegLangs) : 'Belum ada arah bahasa yang dipilih' }}
+                                        </span>
+                                    </div>
+                                @else
+                                    <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+                                        Daftar Master Data Arah Bahasa belum tersedia. Silakan hubungi Pengurus Admin IPPTI.
+                                    </div>
+                                @endif
+                                <p class="text-[10px] text-slate-500">
+                                    Centang <strong>hanya</strong> arah bahasa yang tercantum pada SK Menteri Hukum RI Anda (pilihan baku ditetapkan oleh Admin di Master Data: Arah Bahasa).
+                                </p>
                             </div>
 
                             <div>
@@ -834,11 +874,37 @@
             return true;
         }
 
+        function filterRegLangOptions(keyword) {
+            const q = (keyword || '').trim().toLowerCase();
+            document.querySelectorAll('#reg-lang-grid .reg-lang-item').forEach(el => {
+                const lbl = el.getAttribute('data-lang-label') || '';
+                el.style.display = (!q || lbl.includes(q)) ? '' : 'none';
+            });
+        }
+
+        function updateRegLangSummary() {
+            const checked = [];
+            document.querySelectorAll('#reg-lang-grid .reg-lang-item').forEach(el => {
+                const cb = el.querySelector('input[type="checkbox"]');
+                if (cb && cb.checked) {
+                    checked.push(cb.value);
+                    el.className = 'reg-lang-item flex items-center gap-2.5 px-3 py-2 rounded-lg border cursor-pointer transition select-none border-emerald-500 bg-emerald-500/15 text-emerald-200';
+                } else {
+                    el.className = 'reg-lang-item flex items-center gap-2.5 px-3 py-2 rounded-lg border cursor-pointer transition select-none border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:text-white';
+                }
+            });
+            const countEl = document.getElementById('reg-lang-count');
+            const previewEl = document.getElementById('reg-lang-preview-text');
+            if (countEl) countEl.innerText = checked.length + ' dipilih';
+            if (previewEl) previewEl.innerText = checked.length > 0 ? checked.join(', ') : 'Belum ada arah bahasa yang dipilih';
+        }
+
         function validateNewForm() {
             const name = document.getElementById('name').value.trim();
             const email = document.getElementById('email').value.trim();
             const pass = document.getElementById('password').value;
             const confirmPass = document.getElementById('password_confirmation').value;
+            const checkedLangs = document.querySelectorAll('#form-register input[name="language_services[]"]:checked');
             const errorDiv = document.getElementById('js-error');
 
             if (!name) {
@@ -849,6 +915,12 @@
             if (!email) {
                 errorDiv.innerText = 'Alamat email aktif wajib diisi.';
                 errorDiv.classList.remove('hidden');
+                return false;
+            }
+            if (!checkedLangs || checkedLangs.length === 0) {
+                errorDiv.innerText = 'Pilih minimal 1 Pasangan / Arah Bahasa Tersumpah dari daftar baku sesuai SK.';
+                errorDiv.classList.remove('hidden');
+                errorDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return false;
             }
             if (pass.length < 6) {

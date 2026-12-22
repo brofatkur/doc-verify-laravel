@@ -118,7 +118,12 @@ class AdminController extends Controller
     public function profile()
     {
         $user = Auth::user();
-        return view('admin.profile', compact('user'));
+        $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+        $selectedLanguageDirections = \App\Models\LanguageDirection::matchFromString(
+            $user->language_services,
+            $languageDirections->pluck('name')->all()
+        );
+        return view('admin.profile', compact('user', 'languageDirections', 'selectedLanguageDirections'));
     }
 
     // User management actions for Admin/Super Admin
@@ -130,7 +135,8 @@ class AdminController extends Controller
         }
 
         $translators = User::withCount('documents')->orderBy('created_at', 'desc')->get();
-        return view('admin.users', compact('translators'));
+        $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+        return view('admin.users', compact('translators', 'languageDirections'));
     }
 
     public function storeUser(Request $request)
@@ -145,6 +151,7 @@ class AdminController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'sk_number' => 'nullable|string|max:255',
+            'language_services' => 'nullable',
             'password' => 'required|string|min:6',
         ]);
 
@@ -196,7 +203,7 @@ class AdminController extends Controller
             'sk_number' => $skNumber,
             'no_sk_kemenkum' => $noSkKemenkum,
             'tgl_sk' => $tglSk,
-            'language_services' => $request->language_services ? trim($request->language_services) : null,
+            'language_services' => ($selectedLangs = \App\Models\LanguageDirection::filterValidMasterSelection($request->input('language_services'))) ? implode(', ', $selectedLangs) : null,
             'masa_aktif' => 'Aktif s/d ' . $expiredAt->translatedFormat('d F Y'),
             'sk_lengkap' => $skLengkap,
             'bio' => $request->filled('bio') ? trim($request->bio) : $skLengkap,
@@ -284,7 +291,7 @@ class AdminController extends Controller
             'sk_number' => 'nullable|string|max:255',
             'no_sk_kemenkum' => 'nullable|string|max:255',
             'tgl_sk' => 'nullable|string|max:255',
-            'language_services' => 'nullable|string|max:1000',
+            'language_services' => 'nullable',
             'masa_aktif' => 'nullable|string|max:255',
             'sk_lengkap' => 'nullable|string|max:1000',
             'password' => 'nullable|string|min:6',
@@ -329,7 +336,9 @@ class AdminController extends Controller
             'sk_number' => $skNumber,
             'no_sk_kemenkum' => $noSkKemenkum,
             'tgl_sk' => $tglSk,
-            'language_services' => $request->has('language_services') ? ($request->language_services ? trim($request->language_services) : null) : $targetUser->language_services,
+            'language_services' => ($request->has('language_services') || $request->boolean('language_services_submitted'))
+                ? (($selectedLangs = \App\Models\LanguageDirection::filterValidMasterSelection($request->input('language_services'))) ? implode(', ', $selectedLangs) : null)
+                : $targetUser->language_services,
             'masa_aktif' => $request->has('masa_aktif') ? ($request->masa_aktif ? trim($request->masa_aktif) : 'Seumur Hidup') : $targetUser->masa_aktif,
             'sk_lengkap' => $skLengkap,
         ];
@@ -410,7 +419,10 @@ class AdminController extends Controller
         }
         $noSkKemenkum = $request->filled('no_sk_kemenkum') ? trim($request->no_sk_kemenkum) : $targetUser->no_sk_kemenkum;
         $tglSk = $request->filled('tgl_sk') ? trim($request->tgl_sk) : $targetUser->tgl_sk;
-        $languageServices = $request->filled('language_services') ? trim($request->language_services) : $targetUser->language_services;
+        $selectedVerifyLangs = ($request->has('language_services') || $request->boolean('language_services_submitted'))
+            ? \App\Models\LanguageDirection::filterValidMasterSelection($request->input('language_services'))
+            : \App\Models\LanguageDirection::matchFromString($targetUser->language_services);
+        $languageServices = !empty($selectedVerifyLangs) ? implode(', ', $selectedVerifyLangs) : $targetUser->language_services;
         $skLengkap = $noSkKemenkum ? trim($noSkKemenkum . ($tglSk ? ' tanggal ' . $tglSk : '')) : $targetUser->sk_lengkap;
 
         $durationYears = max(1, (int)\App\Models\Setting::get('member_duration_years', 1));
@@ -866,6 +878,23 @@ class AdminController extends Controller
             Document::where('language_pair', $oldName)->update(['language_pair' => $newName]);
             foreach ($affectedDocs as $doc) {
                 \App\Models\AuditLog::log('AUTO_UPDATE_LANGUAGE_PAIR', Document::class, $doc->id, ['language_pair' => $oldName], ['language_pair' => $newName]);
+            }
+        }
+
+        // Auto-sync user language_services containing the renamed Master Data label
+        $usersWithOldLang = User::where('language_services', 'LIKE', '%' . $oldName . '%')->get();
+        foreach ($usersWithOldLang as $u) {
+            $parts = array_map('trim', explode(',', (string)$u->language_services));
+            $changed = false;
+            foreach ($parts as &$p) {
+                if (strcasecmp($p, $oldName) === 0) {
+                    $p = $newName;
+                    $changed = true;
+                }
+            }
+            unset($p);
+            if ($changed) {
+                $u->update(['language_services' => implode(', ', array_values(array_unique(array_filter($parts))))]);
             }
         }
 

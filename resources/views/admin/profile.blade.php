@@ -277,31 +277,104 @@
 
             <!-- Custom Editable Fields -->
             <div class="space-y-5">
+                @php
+                    $profileLangOptions = isset($languageDirections) ? $languageDirections : \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+                    $profileSelectedLangs = old('language_services');
+                    if ($profileSelectedLangs === null) {
+                        $profileSelectedLangs = isset($selectedLanguageDirections)
+                            ? $selectedLanguageDirections
+                            : \App\Models\LanguageDirection::matchFromString($user->language_services, $profileLangOptions->pluck('name')->all());
+                    }
+                    if (!is_array($profileSelectedLangs)) {
+                        $profileSelectedLangs = \App\Models\LanguageDirection::matchFromString((string)$profileSelectedLangs, $profileLangOptions->pluck('name')->all());
+                    }
+                @endphp
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                        <i data-lucide="globe" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Layanan Pasangan Bahasa</span>
-                    </label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="globe" class="w-4 h-4 text-emerald-600"></i>
+                            <span>Layanan Pasangan Bahasa (Sesuai Master Data Arah Bahasa)</span>
+                        </label>
+                        @if(Auth::user()->role === 'ADMIN' || Auth::user()->role === 'SUPERADMIN')
+                            <a href="/admin/language-directions" class="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1">
+                                <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                                <span>Kelola Master Arah Bahasa</span>
+                            </a>
+                        @endif
+                    </div>
+
                     @if($user->role === 'TRANSLATOR' && $user->isVerifiedTranslator())
-                        <input
-                            type="text"
-                            disabled
-                            value="{{ $user->language_services }}"
-                            class="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 cursor-not-allowed outline-none"
-                        />
-                        <p class="text-[10px] text-rose-500 mt-1 flex items-center gap-1 font-semibold">
+                        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                            @if(!empty($profileSelectedLangs))
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach($profileSelectedLangs as $matchedLang)
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                            <span>{{ $matchedLang }}</span>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @elseif(!empty($user->language_services))
+                                <p class="text-sm font-semibold text-slate-700">{{ $user->language_services }}</p>
+                            @else
+                                <p class="text-xs font-semibold text-amber-700">Belum ada arah bahasa terdaftar. Hubungi Admin IPPTI untuk melengkapi sesuai SK.</p>
+                            @endif
+                        </div>
+                        <p class="text-[10px] text-rose-500 mt-1.5 flex items-center gap-1 font-semibold">
                             <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
-                            <span>Arah bahasa tersertifikasi resmi yang sudah diverifikasi hanya dapat diubah oleh administrator IPPTI.</span>
+                            <span>Arah bahasa tersertifikasi resmi yang sudah diverifikasi (mengikuti Master Data: Arah Bahasa) hanya dapat diubah oleh administrator IPPTI.</span>
                         </p>
                     @else
-                        <input
-                            type="text"
-                            id="language_services"
-                            name="language_services"
-                            value="{{ old('language_services', $user->language_services) }}"
-                            placeholder="Contoh: Inggris - Indonesia, Belanda - Indonesia"
-                            class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition text-sm font-medium text-slate-800 placeholder-slate-400"
-                        />
+                        <input type="hidden" name="language_services_submitted" value="1" />
+                        @if($profileLangOptions->isNotEmpty())
+                            <div class="space-y-2.5">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div class="relative flex-1 max-w-xs">
+                                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                        <input
+                                            type="text"
+                                            oninput="filterProfileLangOptions(this.value)"
+                                            placeholder="Filter arah bahasa..."
+                                            class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-emerald-500"
+                                        />
+                                    </div>
+                                    <span id="profile-lang-count" class="text-[11px] font-bold text-emerald-700">
+                                        {{ count($profileSelectedLangs) }} arah bahasa dipilih
+                                    </span>
+                                </div>
+
+                                <div id="profile-lang-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-3 border border-slate-200 rounded-xl bg-slate-50/70">
+                                    @foreach($profileLangOptions as $dir)
+                                        @php $isChecked = in_array($dir->name, $profileSelectedLangs, true); @endphp
+                                        <label
+                                            data-lang-label="{{ strtolower($dir->name) }}"
+                                            class="profile-lang-item flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none {{ $isChecked ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300' }}"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                name="language_services[]"
+                                                value="{{ $dir->name }}"
+                                                onchange="updateProfileLangSummary()"
+                                                {{ $isChecked ? 'checked' : '' }}
+                                                class="w-4 h-4 rounded accent-emerald-600 cursor-pointer flex-shrink-0"
+                                            />
+                                            <span class="text-xs font-semibold leading-tight">{{ $dir->name }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+
+                                <p class="text-[11px] text-slate-500">
+                                    <strong>Terpilih:</strong>
+                                    <span id="profile-lang-preview-text" class="text-emerald-700 font-bold">
+                                        {{ !empty($profileSelectedLangs) ? implode(', ', $profileSelectedLangs) : 'Belum ada arah bahasa dipilih' }}
+                                    </span>
+                                </p>
+                            </div>
+                        @else
+                            <div class="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-semibold">
+                                Belum ada data pada Master Data: Arah Bahasa. Silakan tambahkan terlebih dahulu melalui menu Master Data.
+                            </div>
+                        @endif
                     @endif
                 </div>
 
@@ -817,6 +890,31 @@
     function closeRecoveryCodesModal() {
         const modal = document.getElementById('modal-2fa-recovery-codes');
         if (modal) modal.classList.add('hidden');
+    }
+
+    function filterProfileLangOptions(keyword) {
+        const q = (keyword || '').trim().toLowerCase();
+        document.querySelectorAll('#profile-lang-grid .profile-lang-item').forEach(el => {
+            const lbl = el.getAttribute('data-lang-label') || '';
+            el.style.display = (!q || lbl.includes(q)) ? '' : 'none';
+        });
+    }
+
+    function updateProfileLangSummary() {
+        const checked = [];
+        document.querySelectorAll('#profile-lang-grid .profile-lang-item').forEach(el => {
+            const cb = el.querySelector('input[type="checkbox"]');
+            if (cb && cb.checked) {
+                checked.push(cb.value);
+                el.className = 'profile-lang-item flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none border-emerald-500 bg-emerald-50 text-emerald-900';
+            } else {
+                el.className = 'profile-lang-item flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none border-slate-200 bg-white text-slate-700 hover:border-emerald-300';
+            }
+        });
+        const countEl = document.getElementById('profile-lang-count');
+        const previewEl = document.getElementById('profile-lang-preview-text');
+        if (countEl) countEl.innerText = checked.length + ' arah bahasa dipilih';
+        if (previewEl) previewEl.innerText = checked.length > 0 ? checked.join(', ') : 'Belum ada arah bahasa dipilih';
     }
 
     function previewImage(input) {

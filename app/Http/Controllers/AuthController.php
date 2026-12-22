@@ -418,7 +418,8 @@ class AuthController extends Controller
             'sk_number' => 'nullable|string|max:255',
             'no_sk_kemenkum' => 'required|string|max:255',
             'tgl_sk' => 'required|string|max:255',
-            'language_services' => 'required|string|max:1000',
+            'language_services' => 'required|array|min:1',
+            'language_services.*' => 'required|string|exists:language_directions,name',
             'whatsapp' => 'required|string|max:30',
             'address' => 'nullable|string|max:1000',
             'city' => 'nullable|string|max:150',
@@ -430,7 +431,10 @@ class AuthController extends Controller
             'name.required' => 'Nama lengkap & gelar wajib diisi.',
             'no_sk_kemenkum.required' => 'Nomor SK Menteri Hukum Republik Indonesia wajib diisi.',
             'tgl_sk.required' => 'Tanggal SK Menteri Hukum Republik Indonesia wajib diisi.',
-            'language_services.required' => 'Pasangan / Arah Bahasa Tersumpah wajib diisi.',
+            'language_services.required' => 'Pasangan / Arah Bahasa Tersumpah wajib dipilih minimal 1 sesuai SK.',
+            'language_services.array' => 'Format pilihan arah bahasa tidak valid.',
+            'language_services.min' => 'Pilih minimal 1 Pasangan / Arah Bahasa Tersumpah dari daftar baku.',
+            'language_services.*.exists' => 'Pilihan arah bahasa tidak sesuai dengan Master Data Arah Bahasa resmi IPPTI.',
             'whatsapp.required' => 'Nomor WhatsApp / HP aktif wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.unique' => 'Email ini sudah terdaftar.',
@@ -450,7 +454,8 @@ class AuthController extends Controller
 
         $noSkKemenkum = trim((string)$request->no_sk_kemenkum);
         $tglSk = trim((string)$request->tgl_sk);
-        $languageServices = trim((string)$request->language_services);
+        $selectedLanguages = \App\Models\LanguageDirection::filterValidMasterSelection($request->input('language_services', []));
+        $languageServices = implode(', ', $selectedLanguages);
         $skLengkap = trim($noSkKemenkum . ($tglSk ? ' tanggal ' . $tglSk : ''));
 
         $profilePicturePath = null;
@@ -635,16 +640,20 @@ class AuthController extends Controller
             'sk_document' => 'nullable|file|mimes:pdf,jpeg,png,jpg,webp|max:5120',
         ];
 
-        // Allow unverified translator applicants or admins to edit name and language_services
+        // Allow unverified translator applicants or admins to edit name and language_services (strictly from Master Data)
         if ($user->role !== 'TRANSLATOR' || !$user->isVerifiedTranslator()) {
             $rules['name'] = 'required|string|max:255';
-            $rules['language_services'] = 'nullable|string';
+            $rules['language_services'] = ($user->role === 'TRANSLATOR') ? 'required|array|min:1' : 'nullable|array';
+            $rules['language_services.*'] = 'required|string|exists:language_directions,name';
         }
 
         $request->validate($rules, [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.unique' => 'Alamat email ini sudah terdaftar.',
+            'language_services.required' => 'Pilih minimal 1 Layanan Pasangan Bahasa sesuai SK dari daftar baku.',
+            'language_services.min' => 'Pilih minimal 1 Layanan Pasangan Bahasa sesuai SK dari daftar baku.',
+            'language_services.*.exists' => 'Pilihan arah bahasa tidak sesuai dengan Master Data Arah Bahasa resmi IPPTI.',
             'profile_picture.image' => 'Berkas harus berupa gambar.',
             'profile_picture.mimes' => 'Format gambar harus jpeg, png, jpg, atau webp.',
             'profile_picture.max' => 'Ukuran gambar maksimal 2MB.',
@@ -697,8 +706,9 @@ class AuthController extends Controller
             if ($request->filled('name')) {
                 $updateData['name'] = trim($request->name);
             }
-            if ($request->has('language_services')) {
-                $updateData['language_services'] = $request->language_services ? trim($request->language_services) : null;
+            if ($request->has('language_services') || $request->boolean('language_services_submitted')) {
+                $selectedLangs = \App\Models\LanguageDirection::filterValidMasterSelection($request->input('language_services', []));
+                $updateData['language_services'] = !empty($selectedLangs) ? implode(', ', $selectedLangs) : null;
             }
         }
 
