@@ -115,6 +115,7 @@
     </style>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="/js/language-directions-i18n.js?v=20261223"></script>
 </head>
 <body id="body-layout" class="bg-slate-100 text-slate-900 min-h-screen flex flex-col items-center justify-between p-3 sm:p-6 selection:bg-emerald-500 selection:text-slate-950">
 
@@ -295,7 +296,7 @@
 
                             <div class="py-1.5 flex items-center justify-between">
                                 <span class="font-semibold text-slate-600" id="cert-label-lang-pair">Pasangan Bahasa</span>
-                                <span class="font-extrabold text-slate-900 notranslate leading-snug" translate="no">{{ $document->language_pair }}</span>
+                                <span class="font-extrabold text-slate-900 notranslate leading-snug" translate="no" id="cert-value-lang-pair">{{ $document->language_pair }}</span>
                             </div>
                         </div>
                     </div>
@@ -438,6 +439,8 @@
         const dateEn = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->format('F d, Y') : '' }}";
         const dateDe = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->format('d.m.Y') : '' }}";
         const datePt = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->format('d/m/Y') : '' }}";
+        const rawDocLangPair = "{{ $document ? $document->language_pair : '' }}";
+        const rawTranslatorServices = "{{ $document ? ($document->translator->language_services ?: $document->language_pair) : '' }}";
         const memberNo = "{{ $document ? $document->translator->sk_number : '' }}";
         const isArchived = {{ ($document && $document->trashed()) ? 'true' : 'false' }};
 
@@ -665,6 +668,16 @@
         function updateUILanguage() {
             const t = certTranslations[currentLang] || certTranslations['id'];
             const isRtl = currentLang === 'ar';
+            const translatedDocLangPair = window.translateLanguageDirections ? window.translateLanguageDirections(rawDocLangPair, currentLang) : rawDocLangPair;
+            const translatedTranslatorServices = window.translateLanguageDirections ? window.translateLanguageDirections(rawTranslatorServices, currentLang) : rawTranslatorServices;
+            const translatorServicePrefix = {
+                id: "Penerjemah Tersumpah Bahasa ",
+                en: "Sworn Translator for ",
+                zh: "宣誓翻译员 - 语言服务: ",
+                ar: "مترجم محلف للغة ",
+                de: "Beeidigter Übersetzer für ",
+                pt: "Tradutor Juramentado para ",
+            }[currentLang] || "Penerjemah Tersumpah Bahasa ";
 
             const bodyLayout = document.getElementById('body-layout');
             if (bodyLayout) bodyLayout.dir = isRtl ? 'rtl' : 'ltr';
@@ -691,10 +704,11 @@
                 'cert-value-status': t.status_val,
                 'cert-label-doc-type': t.doc_type,
                 'cert-label-lang-pair': t.lang_pair,
+                'cert-value-lang-pair': translatedDocLangPair,
                 'cert-label-masked-name': t.masked_name,
                 'cert-label-translator-title': t.translator_title,
                 'cert-value-member-no': t.member_no,
-                'cert-value-translator-service': t.translator_service,
+                'cert-value-translator-service': translatorServicePrefix + translatedTranslatorServices,
                 'cert-value-decree': t.decree_text,
                 'cert-qr-title': t.qr_title,
                 'cert-qr-caption': t.qr_caption,

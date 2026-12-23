@@ -42,6 +42,7 @@
     </style>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="/js/language-directions-i18n.js?v=20261223"></script>
 </head>
 <body id="body-layout" class="bg-slate-50 text-blue-950 min-h-screen flex flex-col justify-between relative overflow-x-hidden selection:bg-blue-500/20 selection:text-blue-950">
     
@@ -708,7 +709,7 @@
                                 <p class="text-[10px] text-slate-500 font-mono mt-0.5">${t.member_no}: ${doc.translator.sk_number}</p>
                                 <div class="flex flex-wrap gap-x-2.5 gap-y-1 mt-1 text-[10px] text-slate-400">
                                     <span>Tipe: <strong class="text-slate-600">${doc.document_type}</strong></span>
-                                    <span>Arah: <strong class="text-blue-900">${doc.language_pair}</strong></span>
+                                    <span>Arah: <strong class="text-blue-900">${window.translateLanguageDirections ? window.translateLanguageDirections(doc.language_pair, currentLang) : doc.language_pair}</strong></span>
                                     <span>Klien: <strong class="text-slate-600 font-mono">${doc.client_name}</strong></span>
                                 </div>
                             </div>

@@ -29,6 +29,7 @@
     </style>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="/js/language-directions-i18n.js?v=20261223"></script>
 </head>
 <body id="body-layout" class="bg-slate-955 bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between relative overflow-x-hidden py-8 px-4 sm:px-6 lg:px-8">
     <!-- Background blur blobs -->
@@ -283,6 +284,7 @@
             ` : '';
 
             const valMasaAktif = (masaAktif === 'Seumur Hidup' && t.lifetime_label) ? t.lifetime_label : masaAktif;
+            const translatedLanguages = window.translateLanguageDirections ? window.translateLanguageDirections(languages, currentLang) : languages;
 
             document.getElementById('statement-body').innerHTML = `
                 <p>
@@ -291,7 +293,7 @@
                 <div class="grid grid-cols-2 gap-4 bg-slate-950/60 p-4 border border-slate-800 rounded-2xl text-xs mt-3">
                     <div>
                         <p class="text-[10px] text-slate-500 uppercase tracking-wider font-bold">${t.lang_services}</p>
-                        <p class="text-white font-semibold mt-1">${languages}</p>
+                        <p class="text-white font-semibold mt-1">${translatedLanguages}</p>
                     </div>
                     <div>
                         <p class="text-[10px] text-slate-500 uppercase tracking-wider font-bold">${t.validity}</p>

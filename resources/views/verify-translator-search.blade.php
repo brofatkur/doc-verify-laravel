@@ -40,6 +40,7 @@
     </style>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="/js/language-directions-i18n.js?v=20261223"></script>
 </head>
 <body id="body-layout" class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between relative overflow-x-hidden selection:bg-emerald-500 selection:text-slate-950">
     
@@ -304,6 +305,11 @@
                     const no = item.getAttribute('data-sk');
                     item.innerText = `${t.member_prefix}${no}`;
                 });
+                const langItems = list.querySelectorAll('.lang-services-tag');
+                langItems.forEach(item => {
+                    const rawLang = item.getAttribute('data-raw-lang') || '';
+                    item.innerText = window.translateLanguageDirections ? window.translateLanguageDirections(rawLang, currentLang) : rawLang;
+                });
             }
         }
 
@@ -335,10 +341,13 @@
                             item.href = `/verify-translator/${t.id}`;
                             item.className = "flex items-center gap-4 p-4 bg-slate-900/60 border border-slate-800/80 rounded-2xl hover:border-emerald-500/60 hover:bg-slate-900 transition group cursor-pointer shadow-lg";
                             
-                            const langPairBadge = t.language_services ? `
+                            const rawLangServices = t.language_services || '';
+                            const translatedLangServices = window.translateLanguageDirections ? window.translateLanguageDirections(rawLangServices, currentLang) : rawLangServices;
+                            const safeRawAttr = rawLangServices.replace(/"/g, '&quot;');
+                            const langPairBadge = rawLangServices ? `
                                 <span class="inline-flex items-center gap-1.5 text-[9px] text-emerald-400 bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/15 w-max max-w-full mt-1.5">
                                     <i data-lucide="globe" class="w-3 h-3 flex-shrink-0"></i>
-                                    <span class="truncate">${t.language_services}</span>
+                                    <span class="truncate lang-services-tag" data-raw-lang="${safeRawAttr}">${translatedLangServices}</span>
                                 </span>
                             ` : '';
 
