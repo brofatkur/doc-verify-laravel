@@ -299,26 +299,45 @@ class DocumentType extends Model
             return 'Keuangan, Slip Gaji & Kerja';
         }
 
-        // 17. Keimigrasian & Identitas (Paspor, Visa, KITAS, SIM, KIA)
+        // 17a. Paspor
         if (
             str_contains($s, 'paspor')
             || str_contains($s, 'passport')
             || str_contains($s, 'reisepass')
-            || str_contains($s, 'visa')
-            || str_contains($s, 'kitas')
+        ) {
+            return 'Paspor';
+        }
+
+        // 17b. Visa
+        if (str_contains($s, 'visa')) {
+            return 'Visa';
+        }
+
+        // 17c. SIM (Surat Izin Mengemudi)
+        if (
+            str_contains($s, 'surat izin mengemudi')
+            || preg_match('/\bsim\b/u', $s)
+            || str_contains($s, 'driver')
+            || str_contains($s, 'driving license')
+            || str_contains($s, 'führerschein')
+            || str_contains($s, 'fuehrerschein')
+        ) {
+            return 'SIM (Surat Izin Mengemudi)';
+        }
+
+        // 17d. Izin Tinggal & Domisili (KITAS / KITAP / KIA / Domisili)
+        if (
+            str_contains($s, 'kitas')
             || str_contains($s, 'kitap')
             || str_contains($s, 'izin tinggal')
             || str_contains($s, 'residence permit')
             || str_contains($s, 'aufenthaltstitel')
-            || str_contains($s, 'surat izin mengemudi')
-            || preg_match('/\b(sim|kia|imta|rptka|stm)\b/u', $s)
-            || str_contains($s, 'driver')
-            || str_contains($s, 'führerschein')
+            || preg_match('/\b(kia|imta|rptka|stm)\b/u', $s)
             || str_contains($s, 'surat sponsor')
             || str_contains($s, 'keterangan pindah')
             || str_contains($s, 'domisili')
         ) {
-            return 'Keimigrasian & Identitas (Paspor / Visa / SIM)';
+            return 'Izin Tinggal & Domisili (KITAS / KIA)';
         }
 
         // 18. Kesehatan & Medis
