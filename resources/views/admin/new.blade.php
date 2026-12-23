@@ -31,7 +31,7 @@
         </div>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-visible">
         <form action="/admin/documents" method="POST" class="p-6 space-y-6">
             @csrf
             
@@ -81,73 +81,65 @@
                 </div>
 
                 @php
-                    $selectedNewDocType = old('document_type', '');
+                    $oldDocType = old('document_type', '');
                     $oldNewDocTypeCustom = old('new_document_type', '');
-                    $isCreatingNewDocType = $selectedNewDocType === '__NEW__';
+                    $initialDocTypeDisplay = $oldDocType === '__NEW__' ? $oldNewDocTypeCustom : $oldDocType;
+                    $docTypeOptionsList = $documentTypes->pluck('name')->values()->all();
+                    $docTypeOptionsJson = json_encode($docTypeOptionsList, JSON_UNESCAPED_UNICODE);
                 @endphp
-                <div class="space-y-2.5 md:col-span-2">
+                <div class="space-y-2 md:col-span-2">
                     <div class="flex items-center justify-between gap-2">
-                        <label for="document_type" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipe Dokumen</label>
-                        <button
-                            type="button"
-                            id="btn-toggle-new-doctype"
-                            onclick="toggleNewDocumentType()"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition cursor-pointer"
-                        >
-                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                            <span>Tambah Tipe Baru</span>
-                        </button>
+                        <label for="document_type_combo" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipe Dokumen</label>
+                        <span id="doctype-status-badge" class="{{ $initialDocTypeDisplay ? '' : 'hidden' }} inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold {{ $oldDocType === '__NEW__' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200' }}">
+                            {{ $oldDocType === '__NEW__' ? '+ Tipe Baru' : 'Tipe Resmi Terpilih' }}
+                        </span>
                     </div>
 
-                    <!-- Quick Search Filter for Master Document Types -->
-                    <div class="relative">
-                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input
-                            type="text"
-                            id="document_type_search"
-                            oninput="filterDocumentTypeOptions(this.value)"
-                            placeholder="Cari tipe dokumen (misal: KTP, Akta Kelahiran, Ijazah, Rekening Koran)..."
-                            class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition text-xs font-medium text-slate-700 placeholder-slate-400"
-                        />
+                    <div id="doctype-combobox-wrapper" class="relative">
+                        <input type="hidden" id="document_type_value" name="document_type" value="{{ $oldDocType }}" />
+                        <input type="hidden" id="new_document_type_value" name="new_document_type" value="{{ $oldNewDocTypeCustom }}" />
+
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input
+                                type="text"
+                                id="document_type_combo"
+                                value="{{ $initialDocTypeDisplay }}"
+                                autocomplete="off"
+                                required
+                                placeholder="Cari atau pilih tipe dokumen (misal: KTP, Akta Kelahiran, Ijazah)..."
+                                class="w-full pl-10 pr-16 py-3 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-semibold text-slate-800 placeholder-slate-400"
+                            />
+                            <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    id="btn-clear-doctype"
+                                    onclick="clearDocTypeCombo()"
+                                    class="{{ $initialDocTypeDisplay ? '' : 'hidden' }} p-1 text-slate-400 hover:text-rose-500 rounded-lg transition cursor-pointer"
+                                    title="Hapus pilihan"
+                                >
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="toggleDocTypeDropdown()"
+                                    class="p-1 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                                    title="Buka daftar tipe dokumen"
+                                >
+                                    <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Unified Dropdown Results Panel -->
+                        <div id="doctype-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-64 overflow-y-auto divide-y divide-slate-100">
+                            <!-- Rendered dynamically by JS -->
+                        </div>
                     </div>
 
-                    <select
-                        id="document_type"
-                        name="document_type"
-                        required
-                        onchange="handleDocumentTypeSelectChange(this.value)"
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-semibold text-slate-800 cursor-pointer"
-                    >
-                        <option value="">-- Pilih Tipe Dokumen Resmi --</option>
-                        @foreach($documentTypes as $type)
-                            <option value="{{ $type->name }}" {{ $selectedNewDocType === $type->name ? 'selected' : '' }}>
-                                {{ $type->name }}
-                            </option>
-                        @endforeach
-                        <option value="__NEW__" {{ $isCreatingNewDocType ? 'selected' : '' }} class="font-bold text-emerald-700">
-                            + Tambah Tipe Dokumen Baru (jika tidak ada di daftar)...
-                        </option>
-                    </select>
-
-                    <!-- Conditional Input for Adding a New Standardized Document Type -->
-                    <div id="new-doctype-box" class="{{ $isCreatingNewDocType ? '' : 'hidden' }} p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
-                        <label for="new_document_type" class="block text-xs font-extrabold text-emerald-900">
-                            Nama Tipe Dokumen Baru <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            id="new_document_type"
-                            name="new_document_type"
-                            value="{{ $oldNewDocTypeCustom }}"
-                            maxlength="120"
-                            {{ $isCreatingNewDocType ? 'required' : '' }}
-                            placeholder="Contoh: Akta Pengakuan Anak, Surat Keterangan Ahli Waris"
-                            class="w-full px-3.5 py-2.5 border border-emerald-300 bg-white rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-sm font-semibold text-slate-800 placeholder-slate-400"
-                        />
-                        <p class="text-[11px] text-emerald-800 leading-relaxed">
-                            Masukkan nama jenis dokumen secara umum &amp; baku (<strong>jangan mencantumkan nomor surat/sertifikat atau tanggal</strong>). Tipe baru ini akan otomatis ditambahkan ke daftar pilihan Master Tipe Dokumen.
-                        </p>
-                    </div>
+                    <p class="text-[11px] text-slate-400">
+                        Ketik untuk mencari dari daftar resmi. Jika tidak ditemukan, klik <strong class="text-emerald-700">+ Tambah tipe dokumen baru</strong> di bawah daftar hasil.
+                    </p>
                 </div>
 
                 @php
@@ -217,56 +209,233 @@
 </div>
 
 <script>
-    function handleDocumentTypeSelectChange(val) {
-        const box = document.getElementById('new-doctype-box');
-        const input = document.getElementById('new_document_type');
-        const searchInput = document.getElementById('document_type_search');
-        if (!box || !input) return;
+    const DOC_TYPE_OPTIONS = {!! $docTypeOptionsJson !!};
+    const comboInput = document.getElementById('document_type_combo');
+    const hiddenDocType = document.getElementById('document_type_value');
+    const hiddenNewDocType = document.getElementById('new_document_type_value');
+    const dropdownEl = document.getElementById('doctype-dropdown');
+    const clearBtn = document.getElementById('btn-clear-doctype');
+    const statusBadge = document.getElementById('doctype-status-badge');
+    const wrapperEl = document.getElementById('doctype-combobox-wrapper');
+    let activeIdx = -1;
 
-        if (val === '__NEW__') {
-            box.classList.remove('hidden');
-            input.required = true;
-            if (!input.value.trim() && searchInput && searchInput.value.trim().length >= 2) {
-                input.value = searchInput.value.trim();
-            }
-            setTimeout(() => input.focus(), 50);
+    function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateDocTypeBadge(mode) {
+        if (!statusBadge) return;
+        if (mode === 'existing') {
+            statusBadge.textContent = 'Tipe Resmi Terpilih';
+            statusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        } else if (mode === 'new') {
+            statusBadge.textContent = '+ Tipe Baru (otomatis disimpan)';
+            statusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
         } else {
-            box.classList.add('hidden');
-            input.required = false;
+            statusBadge.className = 'hidden';
         }
     }
 
-    function toggleNewDocumentType() {
-        const select = document.getElementById('document_type');
-        if (!select) return;
-        if (select.value === '__NEW__') {
-            select.value = '';
-            handleDocumentTypeSelectChange('');
+    function selectExistingDocType(name) {
+        comboInput.value = name;
+        hiddenDocType.value = name;
+        hiddenNewDocType.value = '';
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        updateDocTypeBadge('existing');
+        closeDocTypeDropdown();
+    }
+
+    function selectNewDocType(rawName) {
+        const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
+        if (clean.length < 2) return;
+        comboInput.value = clean;
+        hiddenDocType.value = '__NEW__';
+        hiddenNewDocType.value = clean;
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        updateDocTypeBadge('new');
+        closeDocTypeDropdown();
+    }
+
+    function clearDocTypeCombo() {
+        comboInput.value = '';
+        hiddenDocType.value = '';
+        hiddenNewDocType.value = '';
+        if (clearBtn) clearBtn.classList.add('hidden');
+        updateDocTypeBadge('none');
+        renderDocTypeDropdown('');
+        openDocTypeDropdown();
+        comboInput.focus();
+    }
+
+    function openDocTypeDropdown() {
+        dropdownEl.classList.remove('hidden');
+    }
+
+    function closeDocTypeDropdown() {
+        dropdownEl.classList.add('hidden');
+        activeIdx = -1;
+    }
+
+    function toggleDocTypeDropdown() {
+        if (dropdownEl.classList.contains('hidden')) {
+            renderDocTypeDropdown(comboInput.value);
+            openDocTypeDropdown();
+            comboInput.focus();
         } else {
-            select.value = '__NEW__';
-            handleDocumentTypeSelectChange('__NEW__');
+            closeDocTypeDropdown();
         }
     }
 
-    function filterDocumentTypeOptions(query) {
-        const select = document.getElementById('document_type');
-        if (!select) return;
-        const q = (query || '').toLowerCase().trim();
-        let matchCount = 0;
-        Array.from(select.options).forEach(opt => {
-            if (opt.value === '' || opt.value === '__NEW__') {
-                opt.hidden = false;
-                return;
-            }
-            const matched = !q || opt.text.toLowerCase().includes(q);
-            opt.hidden = !matched;
-            if (matched) matchCount++;
+    function renderDocTypeDropdown(query) {
+        const q = String(query || '').trim();
+        const qLower = q.toLowerCase();
+        const matches = qLower
+            ? DOC_TYPE_OPTIONS.filter(opt => opt.toLowerCase().includes(qLower))
+            : DOC_TYPE_OPTIONS;
+        const hasExactMatch = qLower !== '' && DOC_TYPE_OPTIONS.some(opt => opt.toLowerCase() === qLower);
+
+        let html = '';
+        const visibleMatches = matches.slice(0, 60);
+
+        visibleMatches.forEach((opt, i) => {
+            const isSelected = hiddenDocType.value === opt;
+            html += `
+                <button
+                    type="button"
+                    data-combo-item="existing"
+                    data-val="${escapeHtml(opt)}"
+                    class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between gap-2 transition cursor-pointer ${isSelected ? 'bg-emerald-50 text-emerald-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium'}"
+                >
+                    <span class="truncate">${escapeHtml(opt)}</span>
+                    ${isSelected ? '<span class="text-[10px] font-extrabold text-emerald-600 flex-shrink-0">Dipilih</span>' : ''}
+                </button>
+            `;
         });
-        // If user searched something and found nothing, highlight the "+ Tambah Tipe Baru" option
-        if (q && matchCount === 0) {
-            select.value = '__NEW__';
-            handleDocumentTypeSelectChange('__NEW__');
+
+        if (matches.length > 60) {
+            html += `<div class="px-4 py-2 text-[11px] text-slate-400 bg-slate-50/70">Menampilkan 60 dari ${matches.length} hasil — ketik lebih spesifik untuk menyaring...</div>`;
+        }
+
+        if (q.length >= 2 && !hasExactMatch) {
+            html += `
+                <button
+                    type="button"
+                    data-combo-item="new"
+                    data-val="${escapeHtml(q)}"
+                    class="w-full text-left px-4 py-3 bg-emerald-50/80 hover:bg-emerald-100/90 text-emerald-900 transition cursor-pointer flex items-center gap-2.5"
+                >
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-xs flex-shrink-0">+</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-emerald-950 truncate">Tambah tipe dokumen baru: "${escapeHtml(q)}"</p>
+                        <p class="text-[10px] text-emerald-700 font-medium">Akan otomatis disimpan ke Master Tipe Dokumen (hindari nomor surat/tanggal)</p>
+                    </div>
+                </button>
+            `;
+        } else if (visibleMatches.length === 0) {
+            html += `<div class="px-4 py-3 text-xs text-slate-400 text-center">Ketik minimal 2 karakter untuk mencari atau menambah tipe dokumen baru.</div>`;
+        }
+
+        dropdownEl.innerHTML = html;
+        activeIdx = -1;
+
+        dropdownEl.querySelectorAll('[data-combo-item]').forEach(btn => {
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const type = btn.getAttribute('data-combo-item');
+                const val = btn.getAttribute('data-val');
+                if (type === 'existing') {
+                    selectExistingDocType(val);
+                } else {
+                    selectNewDocType(val);
+                }
+            });
+        });
+    }
+
+    if (comboInput) {
+        comboInput.addEventListener('focus', () => {
+            renderDocTypeDropdown(comboInput.value);
+            openDocTypeDropdown();
+        });
+
+        comboInput.addEventListener('input', () => {
+            const val = comboInput.value;
+            if (clearBtn) clearBtn.classList.toggle('hidden', !val.trim());
+            // Reset hidden selection until user picks or submits
+            const exact = DOC_TYPE_OPTIONS.find(opt => opt.toLowerCase() === val.trim().toLowerCase());
+            if (exact) {
+                hiddenDocType.value = exact;
+                hiddenNewDocType.value = '';
+                updateDocTypeBadge('existing');
+            } else if (val.trim().length >= 2) {
+                hiddenDocType.value = '__NEW__';
+                hiddenNewDocType.value = val.trim();
+                updateDocTypeBadge('new');
+            } else {
+                hiddenDocType.value = '';
+                hiddenNewDocType.value = '';
+                updateDocTypeBadge('none');
+            }
+            renderDocTypeDropdown(val);
+            openDocTypeDropdown();
+        });
+
+        comboInput.addEventListener('keydown', (e) => {
+            const items = dropdownEl.querySelectorAll('[data-combo-item]');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (dropdownEl.classList.contains('hidden')) {
+                    renderDocTypeDropdown(comboInput.value);
+                    openDocTypeDropdown();
+                }
+                if (items.length > 0) {
+                    activeIdx = (activeIdx + 1) % items.length;
+                    items.forEach((el, idx) => el.classList.toggle('bg-emerald-100/70', idx === activeIdx));
+                    items[activeIdx].scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (items.length > 0) {
+                    activeIdx = (activeIdx - 1 + items.length) % items.length;
+                    items.forEach((el, idx) => el.classList.toggle('bg-emerald-100/70', idx === activeIdx));
+                    items[activeIdx].scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'Enter' && !dropdownEl.classList.contains('hidden')) {
+                e.preventDefault();
+                const target = activeIdx >= 0 ? items[activeIdx] : items[0];
+                if (target) {
+                    const type = target.getAttribute('data-combo-item');
+                    const val = target.getAttribute('data-val');
+                    if (type === 'existing') selectExistingDocType(val);
+                    else selectNewDocType(val);
+                }
+            } else if (e.key === 'Escape') {
+                closeDocTypeDropdown();
+            }
+        });
+
+        // Ensure hidden values are synced cleanly before form submit
+        const parentForm = comboInput.closest('form');
+        if (parentForm) {
+            parentForm.addEventListener('submit', () => {
+                const raw = comboInput.value.replace(/\s+/g, ' ').trim();
+                if (!raw) return;
+                const exact = DOC_TYPE_OPTIONS.find(opt => opt.toLowerCase() === raw.toLowerCase());
+                if (exact) {
+                    hiddenDocType.value = exact;
+                    hiddenNewDocType.value = '';
+                } else {
+                    hiddenDocType.value = '__NEW__';
+                    hiddenNewDocType.value = raw;
+                }
+            });
         }
     }
+
+    document.addEventListener('click', (e) => {
+        if (wrapperEl && !wrapperEl.contains(e.target)) {
+            closeDocTypeDropdown();
+        }
+    });
 </script>
 @endsection
