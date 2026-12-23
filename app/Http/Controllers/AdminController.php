@@ -34,11 +34,13 @@ class AdminController extends Controller
             $totalDocs = $documents->count();
             $totalQrCodes = $documents->where('is_qr_generated', true)->count();
 
-            // Document type distribution statistics (REV-10)
-            $docTypeStats = Document::groupBy('document_type')
+            // Document type distribution statistics (REV-10) — grouped cleanly into canonical categories
+            $rawDocTypeStats = Document::groupBy('document_type')
                 ->selectRaw('document_type, count(*) as count')
                 ->orderBy('count', 'desc')
                 ->get();
+            $rawDocTypeVariantsCount = $rawDocTypeStats->count();
+            $docTypeStats = \App\Models\DocumentType::groupDistribution($rawDocTypeStats);
 
             // Pending Translator SK & Language Direction Change Requests for Admin Approval
             $pendingSkChangeRequests = collect();
@@ -57,7 +59,7 @@ class AdminController extends Controller
 
             return view('admin.dashboard', compact(
                 'isSuperAdmin', 'isAdmin', 'translators', 'documents', 
-                'totalTranslators', 'totalDocs', 'totalQrCodes', 'docTypeStats',
+                'totalTranslators', 'totalDocs', 'totalQrCodes', 'docTypeStats', 'rawDocTypeVariantsCount',
                 'pendingSkChangeRequests', 'languageDirections'
             ));
         }
@@ -100,7 +102,7 @@ class AdminController extends Controller
             ]);
         }
 
-        $documentTypes = \App\Models\DocumentType::orderBy('name', 'asc')->get();
+        $documentTypes = \App\Models\DocumentType::selectableList();
         $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
         $allowedLanguagePairs = ($user && $user->role === 'TRANSLATOR')
             ? $user->allowedLanguagePairs()
@@ -128,7 +130,7 @@ class AdminController extends Controller
             abort(403, 'Akses ditolak. Anda bukan pemilik dokumen ini.');
         }
 
-        $documentTypes = \App\Models\DocumentType::orderBy('name', 'asc')->get();
+        $documentTypes = \App\Models\DocumentType::selectableList();
         $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
         $allowedLanguagePairs = ($user && $user->role === 'TRANSLATOR')
             ? $user->allowedLanguagePairs()

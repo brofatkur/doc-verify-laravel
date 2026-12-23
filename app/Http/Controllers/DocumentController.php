@@ -54,9 +54,28 @@ class DocumentController extends Controller
             "registration_number" => "nullable|string|max:255",
             "document_date" => "required|date",
             "document_type" => "required|string|max:255",
+            "new_document_type" => "nullable|string|max:120",
             "language_pair" => "required|string|max:255",
             "client_name" => "required|string|max:255",
         ]);
+
+        $selectedDocType = trim((string)$request->input('document_type'));
+        if ($selectedDocType === '__NEW__') {
+            $newDocTypeInput = trim((string)$request->input('new_document_type'));
+            if (mb_strlen($newDocTypeInput) < 2) {
+                return back()->withErrors([
+                    'new_document_type' => 'Silakan masukkan nama tipe dokumen baru (minimal 2 karakter).'
+                ])->withInput();
+            }
+            $docTypeRes = \App\Models\DocumentType::findOrCreateCanonical($newDocTypeInput);
+            $finalDocType = $docTypeRes['name'];
+            if ($docTypeRes['created']) {
+                \App\Models\AuditLog::log('CREATE_DOCUMENT_TYPE_BY_USER', \App\Models\DocumentType::class, $docTypeRes['model']->id, null, $docTypeRes['model']->toArray());
+            }
+        } else {
+            $docTypeRes = \App\Models\DocumentType::findOrCreateCanonical($selectedDocType);
+            $finalDocType = $docTypeRes['name'];
+        }
 
         $regNumber = $request->filled("registration_number")
             ? trim($request->registration_number)
@@ -97,16 +116,13 @@ class DocumentController extends Controller
             $finalLangPair = $matchedPair;
         }
 
-        // Auto-create missing document type master data (do NOT auto-create language directions from translator input)
-        \App\Models\DocumentType::firstOrCreate(['name' => trim($request->document_type)]);
-
         $documentId = $this->generateDocumentId();
 
         $doc = Document::create([
             "document_id" => $documentId,
             "registration_number" => $regNumber,
             "document_date" => $request->document_date,
-            "document_type" => trim($request->document_type),
+            "document_type" => $finalDocType,
             "language_pair" => $finalLangPair,
             "client_name" => trim($request->client_name),
             "status" => "Selesai",
@@ -172,9 +188,28 @@ class DocumentController extends Controller
             "registration_number" => "nullable|string|max:255",
             "document_date" => "required|date",
             "document_type" => "required|string|max:255",
+            "new_document_type" => "nullable|string|max:120",
             "language_pair" => "required|string|max:255",
             "client_name" => "required|string|max:255",
         ]);
+
+        $selectedDocType = trim((string)$request->input('document_type'));
+        if ($selectedDocType === '__NEW__') {
+            $newDocTypeInput = trim((string)$request->input('new_document_type'));
+            if (mb_strlen($newDocTypeInput) < 2) {
+                return back()->withErrors([
+                    'new_document_type' => 'Silakan masukkan nama tipe dokumen baru (minimal 2 karakter).'
+                ])->withInput();
+            }
+            $docTypeRes = \App\Models\DocumentType::findOrCreateCanonical($newDocTypeInput);
+            $finalDocType = $docTypeRes['name'];
+            if ($docTypeRes['created']) {
+                \App\Models\AuditLog::log('CREATE_DOCUMENT_TYPE_BY_USER', \App\Models\DocumentType::class, $docTypeRes['model']->id, null, $docTypeRes['model']->toArray());
+            }
+        } else {
+            $docTypeRes = \App\Models\DocumentType::findOrCreateCanonical($selectedDocType);
+            $finalDocType = $docTypeRes['name'];
+        }
 
         $regNumber = $request->filled("registration_number")
             ? trim($request->registration_number)
@@ -208,15 +243,12 @@ class DocumentController extends Controller
             $finalLangPair = $matchedPair;
         }
 
-        // Auto-create missing document type master data (do NOT auto-create language directions from translator input)
-        \App\Models\DocumentType::firstOrCreate(['name' => trim($request->document_type)]);
-
         $before = $document->toArray();
 
         $document->update([
             "registration_number" => $regNumber,
             "document_date" => $request->document_date,
-            "document_type" => trim($request->document_type),
+            "document_type" => $finalDocType,
             "language_pair" => $finalLangPair,
             "client_name" => trim($request->client_name),
         ]);

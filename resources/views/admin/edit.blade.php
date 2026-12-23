@@ -83,23 +83,81 @@
                     />
                 </div>
 
-                <div class="space-y-2 md:col-span-2">
-                    <label for="document_type" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipe Dokumen</label>
-                    <input
-                        type="text"
+                @php
+                    $currentDocTypeVal = old('document_type', $document->document_type);
+                    $oldEditNewDocType = old('new_document_type', '');
+                    $isEditNewDocType = $currentDocTypeVal === '__NEW__';
+                    $selectableDocTypeNames = $documentTypes->pluck('name')->all();
+                    $hasLegacyDocType = !$isEditNewDocType && !empty($currentDocTypeVal) && !in_array($currentDocTypeVal, $selectableDocTypeNames, true);
+                @endphp
+                <div class="space-y-2.5 md:col-span-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="document_type" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipe Dokumen</label>
+                        <button
+                            type="button"
+                            id="btn-toggle-new-doctype"
+                            onclick="toggleNewDocumentType()"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition cursor-pointer"
+                        >
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>Tambah Tipe Baru</span>
+                        </button>
+                    </div>
+
+                    <!-- Quick Search Filter for Master Document Types -->
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input
+                            type="text"
+                            id="document_type_search"
+                            oninput="filterDocumentTypeOptions(this.value)"
+                            placeholder="Cari tipe dokumen (misal: KTP, Akta Kelahiran, Ijazah, Rekening Koran)..."
+                            class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition text-xs font-medium text-slate-700 placeholder-slate-400"
+                        />
+                    </div>
+
+                    <select
                         id="document_type"
                         name="document_type"
-                        list="document-types"
-                        value="{{ old('document_type', $document->document_type) }}"
                         required
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-medium text-slate-800 placeholder-slate-400"
-                        placeholder="Pilih atau ketik tipe dokumen baru"
-                    />
-                    <datalist id="document-types">
+                        onchange="handleDocumentTypeSelectChange(this.value)"
+                        class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-semibold text-slate-800 cursor-pointer"
+                    >
+                        <option value="">-- Pilih Tipe Dokumen Resmi --</option>
+                        @if($hasLegacyDocType)
+                            <option value="{{ $currentDocTypeVal }}" selected>
+                                {{ $currentDocTypeVal }} (Tersimpan Saat Ini)
+                            </option>
+                        @endif
                         @foreach($documentTypes as $type)
-                            <option value="{{ $type->name }}">
+                            <option value="{{ $type->name }}" {{ $currentDocTypeVal === $type->name ? 'selected' : '' }}>
+                                {{ $type->name }}
+                            </option>
                         @endforeach
-                    </datalist>
+                        <option value="__NEW__" {{ $isEditNewDocType ? 'selected' : '' }} class="font-bold text-emerald-700">
+                            + Tambah Tipe Dokumen Baru (jika tidak ada di daftar)...
+                        </option>
+                    </select>
+
+                    <!-- Conditional Input for Adding a New Standardized Document Type -->
+                    <div id="new-doctype-box" class="{{ $isEditNewDocType ? '' : 'hidden' }} p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+                        <label for="new_document_type" class="block text-xs font-extrabold text-emerald-900">
+                            Nama Tipe Dokumen Baru <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="new_document_type"
+                            name="new_document_type"
+                            value="{{ $oldEditNewDocType }}"
+                            maxlength="120"
+                            {{ $isEditNewDocType ? 'required' : '' }}
+                            placeholder="Contoh: Akta Pengakuan Anak, Surat Keterangan Ahli Waris"
+                            class="w-full px-3.5 py-2.5 border border-emerald-300 bg-white rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-sm font-semibold text-slate-800 placeholder-slate-400"
+                        />
+                        <p class="text-[11px] text-emerald-800 leading-relaxed">
+                            Masukkan nama jenis dokumen secara umum &amp; baku (<strong>jangan mencantumkan nomor surat/sertifikat atau tanggal</strong>). Tipe baru ini akan otomatis ditambahkan ke daftar pilihan Master Tipe Dokumen.
+                        </p>
+                    </div>
                 </div>
 
                 @php
@@ -153,4 +211,57 @@
         </form>
     </div>
 </div>
+
+<script>
+    function handleDocumentTypeSelectChange(val) {
+        const box = document.getElementById('new-doctype-box');
+        const input = document.getElementById('new_document_type');
+        const searchInput = document.getElementById('document_type_search');
+        if (!box || !input) return;
+
+        if (val === '__NEW__') {
+            box.classList.remove('hidden');
+            input.required = true;
+            if (!input.value.trim() && searchInput && searchInput.value.trim().length >= 2) {
+                input.value = searchInput.value.trim();
+            }
+            setTimeout(() => input.focus(), 50);
+        } else {
+            box.classList.add('hidden');
+            input.required = false;
+        }
+    }
+
+    function toggleNewDocumentType() {
+        const select = document.getElementById('document_type');
+        if (!select) return;
+        if (select.value === '__NEW__') {
+            select.value = '';
+            handleDocumentTypeSelectChange('');
+        } else {
+            select.value = '__NEW__';
+            handleDocumentTypeSelectChange('__NEW__');
+        }
+    }
+
+    function filterDocumentTypeOptions(query) {
+        const select = document.getElementById('document_type');
+        if (!select) return;
+        const q = (query || '').toLowerCase().trim();
+        let matchCount = 0;
+        Array.from(select.options).forEach(opt => {
+            if (opt.value === '' || opt.value === '__NEW__') {
+                opt.hidden = false;
+                return;
+            }
+            const matched = !q || opt.text.toLowerCase().includes(q);
+            opt.hidden = !matched;
+            if (matched) matchCount++;
+        });
+        if (q && matchCount === 0) {
+            select.value = '__NEW__';
+            handleDocumentTypeSelectChange('__NEW__');
+        }
+    }
+</script>
 @endsection
