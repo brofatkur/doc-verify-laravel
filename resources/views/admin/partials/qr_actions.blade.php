@@ -18,13 +18,44 @@
     @endif
 
     @if(Auth::check() && ($doc->translator_id === Auth::id() || Auth::user()->role === 'SUPERADMIN'))
-        <a
-            href="/admin/documents/{{ $doc->id }}/edit"
-            class="text-slate-600 p-2 hover:bg-slate-100 rounded-lg transition cursor-pointer"
-            title="Edit Dokumen"
-        >
-            <i data-lucide="edit-3" class="w-4 h-4"></i>
-        </a>
+        @if($doc->can_be_edited)
+            <a
+                href="/admin/documents/{{ $doc->id }}/edit"
+                class="inline-flex items-center gap-1 text-slate-600 px-2 py-1.5 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                title="Edit Dokumen (Sisa {{ $doc->remaining_edits }}/{{ \App\Models\Document::maxEditCount() }}× edit • {{ $doc->edit_remaining_time_label }})"
+            >
+                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                <span class="text-[10px] font-bold font-mono text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">{{ $doc->remaining_edits }}/{{ \App\Models\Document::maxEditCount() }}</span>
+            </a>
+        @else
+            <button
+                type="button"
+                data-lock-reason="{{ $doc->edit_lock_reason }} Jika dokumen keliru, Anda tetap dapat mengarsipkannya agar status QR menjadi REVOKED lalu mendaftarkan ulang."
+                onclick="alert(this.dataset.lockReason)"
+                class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 text-[10px] font-bold cursor-not-allowed"
+                title="{{ $doc->edit_lock_reason }}"
+            >
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                <span>Terkunci</span>
+            </button>
+            @if($doc->translator_id === Auth::id())
+                <form
+                    action="/admin/documents/{{ $doc->id }}/archive"
+                    method="POST"
+                    class="inline"
+                    onsubmit="return confirm('Arsipkan & batalkan dokumen ini? Status QR verifikasi akan ditandai REVOKED (Dibatalkan) dan tidak dapat diaktifkan kembali.')"
+                >
+                    @csrf
+                    <button
+                        type="submit"
+                        class="text-slate-400 hover:text-rose-600 p-1.5 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                        title="Arsipkan / Batalkan Dokumen (REVOKED)"
+                    >
+                        <i data-lucide="archive" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            @endif
+        @endif
     @endif
 
     @if(Auth::check() && ($doc->translator_id === Auth::id() || Auth::user()->role === 'SUPERADMIN'))

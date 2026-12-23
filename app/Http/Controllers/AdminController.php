@@ -142,6 +142,12 @@ class AdminController extends Controller
             abort(403, 'Akses ditolak. Anda bukan pemilik dokumen ini.');
         }
 
+        if (!$document->can_be_edited) {
+            return redirect('/admin')->withErrors([
+                'edit_locked' => $document->edit_lock_reason . ' Jika terdapat kesalahan fatal, silakan gunakan fitur Arsipkan / Batalkan Dokumen lalu daftarkan ulang.'
+            ]);
+        }
+
         $documentTypes = \App\Models\DocumentType::selectableList();
         $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
         $allowedLanguagePairs = ($user && $user->role === 'TRANSLATOR')
@@ -1182,6 +1188,8 @@ class AdminController extends Controller
             'member_duration_years' => 'nullable|integer|min:1|max:10',
             'member_reminder_days_1' => 'nullable|integer|min:1|max:365',
             'member_reminder_days_2' => 'nullable|integer|min:1|max:365',
+            'document_edit_window_days' => 'nullable|integer|min:1|max:90',
+            'document_max_edits' => 'nullable|integer|min:1|max:20',
         ]);
 
         $keys = [
@@ -1195,6 +1203,8 @@ class AdminController extends Controller
             'member_duration_years',
             'member_reminder_days_1',
             'member_reminder_days_2',
+            'document_edit_window_days',
+            'document_max_edits',
         ];
 
         foreach ($keys as $key) {

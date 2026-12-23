@@ -184,6 +184,12 @@ class DocumentController extends Controller
             abort(403, 'Akses ditolak. Anda bukan pemilik dokumen ini.');
         }
 
+        if (!$document->can_be_edited) {
+            return redirect('/admin')->withErrors([
+                'edit_locked' => $document->edit_lock_reason . ' Jika terdapat kesalahan fatal, silakan gunakan fitur Arsipkan / Batalkan Dokumen lalu daftarkan ulang.'
+            ]);
+        }
+
         $request->validate([
             "registration_number" => "nullable|string|max:255",
             "document_date" => "required|date",
@@ -244,23 +250,42 @@ class DocumentController extends Controller
         }
 
         $before = $document->toArray();
+        $newEditCount = (int) ($document->edit_count ?? 0) + 1;
 
-        $document->update([
+        $updatePayload = [
             "registration_number" => $regNumber,
             "document_date" => $request->document_date,
             "document_type" => $finalDocType,
             "language_pair" => $finalLangPair,
             "client_name" => trim($request->client_name),
-        ]);
+        ];
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('documents', 'edit_count')) {
+            $updatePayload['edit_count'] = $newEditCount;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('documents', 'last_edited_at')) {
+            $updatePayload['last_edited_at'] = now();
+        }
+
+        $document->update($updatePayload);
+        $document->refresh();
 
         $after = $document->toArray();
 
-        \App\Models\AuditLog::log('UPDATE_DOCUMENT', Document::class, $document->id, $before, $after);
+        \App\Models\AuditLog::log('UPDATE_DOCUMENT', Document::class, $document->id, $before, array_merge($after, [
+            'edit_count' => $newEditCount,
+            'max_edits' => Document::maxEditCount(),
+            'client_name_changed' => ($before['client_name'] ?? '') !== $document->client_name,
+        ]));
 
-        return redirect("/admin")->with(
-            "success",
-            "Dokumen terjemahan berhasil diperbarui!"
-        );
+        $maxEdits = Document::maxEditCount();
+        $remEdits = $document->remaining_edits;
+        $deadlineText = $document->edit_deadline ? $document->edit_deadline->translatedFormat('d M Y, H:i') . ' WIB' : '-';
+        $statusMsg = $remEdits > 0
+            ? "Dokumen terjemahan berhasil diperbarui! (Edit ke-{$newEditCount} dari {$maxEdits} — tersisa {$remEdits}× edit hingga {$deadlineText})"
+            : "Dokumen terjemahan berhasil diperbarui! (Edit ke-{$newEditCount} dari {$maxEdits} — batas maksimal edit telah tercapai, data dokumen kini terkunci permanen.)";
+
+        return redirect("/admin")->with("success", $statusMsg);
     }
 
     public function archive($id)

@@ -31,6 +31,23 @@
         </div>
     </div>
 
+    <!-- Anti-Fraud QR Edit Lock Info Banner -->
+    @php
+        $cfgEditDays = \App\Models\Document::editWindowDays();
+        $cfgMaxEdits = \App\Models\Document::maxEditCount();
+    @endphp
+    <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-amber-950">
+        <div class="p-2 bg-amber-100 text-amber-700 rounded-xl flex-shrink-0 mt-0.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+        </div>
+        <div class="space-y-0.5 text-xs leading-relaxed">
+            <p class="font-extrabold text-amber-950">Aturan Penguncian Data QR (Maks. {{ $cfgMaxEdits }}× Edit dalam {{ $cfgEditDays }} Hari)</p>
+            <p class="text-amber-900/90">
+                Pastikan seluruh data sudah sesuai sebelum menyimpan. Setelah dokumen didaftarkan, data hanya dapat diubah maksimal <strong>{{ $cfgMaxEdits }} kali</strong> dalam jangka waktu <strong>{{ $cfgEditDays }} hari</strong> sejak waktu pendaftaran. Setelah batas waktu atau kuota edit tercapai, <strong>data QR terkunci permanen</strong> demi menjaga keabsahan verifikasi.
+            </p>
+        </div>
+    </div>
+
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-visible">
         <form action="/admin/documents" method="POST" class="p-6 space-y-6">
             @csrf

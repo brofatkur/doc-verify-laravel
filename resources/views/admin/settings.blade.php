@@ -250,6 +250,55 @@
                         </label>
                     </div>
                 </div>
+
+                <!-- Pengaturan Kunci Edit Data Dokumen QR (Anti-Manipulasi) -->
+                <div class="col-span-1 md:col-span-2 pt-3 border-t border-slate-200/80">
+                    <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2 mb-3">
+                        <i data-lucide="lock" class="w-4 h-4 text-rose-600"></i>
+                        <span>Pengaturan Kunci Edit Data Dokumen QR (Anti-Manipulasi)</span>
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-2 p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80">
+                            <label for="document_edit_window_days" class="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
+                                <span>Batas Waktu Edit (Hari)</span>
+                                <span class="px-2 py-0.5 bg-slate-200 text-slate-700 rounded text-[10px] font-black">Default: 7 Hari</span>
+                            </label>
+                            <input
+                                type="number"
+                                id="document_edit_window_days"
+                                name="document_edit_window_days"
+                                value="{{ old('document_edit_window_days', \App\Models\Setting::get('document_edit_window_days', 7)) }}"
+                                required
+                                min="1"
+                                max="90"
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-900 text-sm font-black font-mono focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition bg-white"
+                            />
+                            <p class="text-[10.5px] text-slate-500 leading-relaxed">
+                                Lama waktu (dalam hari sejak tanggal pendaftaran dokumen) penerjemah diizinkan mengedit data dokumen sebelum terkunci permanen.
+                            </p>
+                        </div>
+
+                        <div class="space-y-2 p-4 bg-rose-50/40 rounded-2xl border border-rose-200/70">
+                            <label for="document_max_edits" class="block text-xs font-bold text-rose-950 uppercase tracking-wider flex items-center justify-between">
+                                <span>Batas Maksimal Jumlah Edit</span>
+                                <span class="px-2 py-0.5 bg-rose-100 text-rose-800 rounded text-[10px] font-black">Default: 3× Edit</span>
+                            </label>
+                            <input
+                                type="number"
+                                id="document_max_edits"
+                                name="document_max_edits"
+                                value="{{ old('document_max_edits', \App\Models\Setting::get('document_max_edits', 3)) }}"
+                                required
+                                min="1"
+                                max="20"
+                                class="w-full px-3.5 py-2.5 border border-rose-200 rounded-xl text-slate-900 text-sm font-black font-mono focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition bg-white"
+                            />
+                            <p class="text-[10.5px] text-rose-900/80 leading-relaxed">
+                                Batas maksimal berapa kali penerjemah dapat mengubah data sebuah dokumen selama masa edit aktif sebelum terkunci permanen.
+                            </p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="pt-4 border-t border-slate-100 flex justify-end">

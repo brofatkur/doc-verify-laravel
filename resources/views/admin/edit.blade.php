@@ -23,6 +23,44 @@
         </form>
     </div>
 
+    <!-- Edit Quota & Deadline Countdown Banner -->
+    @php
+        $editMax = \App\Models\Document::maxEditCount();
+        $editWindowDays = \App\Models\Document::editWindowDays();
+        $editUsed = $document->used_edits;
+        $editRemaining = $document->remaining_edits;
+        $isLastEdit = $editRemaining === 1;
+    @endphp
+    <div class="{{ $isLastEdit ? 'bg-rose-50 border-rose-200 text-rose-950' : 'bg-amber-50/80 border-amber-200 text-amber-950' }} border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+            <div class="p-2 {{ $isLastEdit ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700' }} rounded-xl flex-shrink-0 mt-0.5">
+                <i data-lucide="{{ $isLastEdit ? 'alert-triangle' : 'clock' }}" class="w-4 h-4"></i>
+            </div>
+            <div class="space-y-0.5 text-xs leading-relaxed">
+                <p class="font-extrabold">
+                    @if($isLastEdit)
+                        Peringatan: Ini adalah Kesempatan Edit TERAKHIR (ke-{{ $editUsed + 1 }} dari {{ $editMax }})
+                    @else
+                        Batas Edit Data QR: Sisa {{ $editRemaining }}× Edit (Sudah dipakai {{ $editUsed }}/{{ $editMax }})
+                    @endif
+                </p>
+                <p class="{{ $isLastEdit ? 'text-rose-800' : 'text-amber-900/90' }}">
+                    Batas waktu edit {{ $editWindowDays }} hari berakhir pada <strong>{{ $document->edit_deadline ? $document->edit_deadline->translatedFormat('d M Y, H:i') . ' WIB' : '-' }}</strong> (sisa <strong>{{ $document->edit_remaining_time_label }}</strong>).
+                    @if($isLastEdit)
+                        Setelah perubahan ini disimpan, data dokumen akan <strong>terkunci permanen</strong>.
+                    @else
+                        Setelah batas waktu atau {{ $editMax }}× edit tercapai, data QR terkunci permanen.
+                    @endif
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+            <span class="px-3 py-1 rounded-full text-[11px] font-black font-mono {{ $isLastEdit ? 'bg-rose-600 text-white' : 'bg-amber-600 text-white' }}">
+                Sisa {{ $editRemaining }}/{{ $editMax }} Edit
+            </span>
+        </div>
+    </div>
+
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-visible">
         <form action="/admin/documents/{{ $document->id }}/update" method="POST" class="p-6 space-y-6">
             @csrf
