@@ -131,4 +131,9 @@ class PaymentTransaction extends Model
     {
         return in_array($this->transaction_category, ['member_reg', 'member_ren'], true);
     }
+
+    public function getIsSimulatedAttribute(): bool
+    {
+        return strtoupper(trim((string)($this->payment_method ?? ''))) === 'SIMULATED';
+    }
 }

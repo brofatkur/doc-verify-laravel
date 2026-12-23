@@ -167,6 +167,10 @@ class FinanceController extends Controller
 
             if ($paidTransactions->isNotEmpty()) {
                 foreach ($paidTransactions as $trx) {
+                    // Abaikan transaksi simulasi/testing lama agar rekap kas & bagi hasil 100% riil
+                    if ($trx->is_simulated) {
+                        continue;
+                    }
                     $gross = (float)$trx->amount;
                     $fee = (float)$trx->effective_fee;
                     $net = (float)$trx->effective_net;
@@ -194,6 +198,9 @@ class FinanceController extends Controller
                 // Fallback to topup_orders if payment_transactions has not yet been populated
                 $orders = TopupOrder::whereIn('status', ['success', 'paid', 'completed', 'settled'])->get();
                 foreach ($orders as $order) {
+                    if (strtoupper(trim((string)($order->payment_channel ?? ''))) === 'SIMULATED') {
+                        continue;
+                    }
                     $gross = (float)($order->final_amount > 0 ? $order->final_amount : $order->amount_idr);
                     $fee = (float)$order->effective_fee;
                     $net = (float)$order->effective_net;
@@ -264,9 +271,9 @@ class FinanceController extends Controller
         $livePending = (float)($balanceData['pending_balance'] ?? 0);
         $liveTotal = (float)($balanceData['total_balance'] ?? ($liveAvailable + $livePending));
 
-        // Real Net Balance received in Xenith (gabungan kas real)
+        // Real Net Balance received in Xenith (total kas real termasuk pending settlement)
         $effectiveNetInflow = $totalInflowNet > 0 ? $totalInflowNet : max(0, $totalInflowGross - $totalFeeGateway);
-        $realXenithBalance = $liveAvailable > 0 ? $liveAvailable : ($liveTotal > 0 ? $liveTotal : $effectiveNetInflow);
+        $realXenithBalance = $liveTotal > 0 ? $liveTotal : ($liveAvailable > 0 ? $liveAvailable : $effectiveNetInflow);
 
         // Basis Bagi Hasil: MURNI dari Saldo Bersih Top-Up Verifikasi Dokumen
         $splitBaseTopup = max(0, $topupNet);

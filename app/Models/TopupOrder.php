@@ -51,12 +51,18 @@ class TopupOrder extends Model
      */
     public static function calculateGatewayFee(float $amount, ?string $channel): float
     {
-        $channelUpper = strtoupper((string)$channel);
-        if (str_contains($channelUpper, 'QRIS') || str_contains($channelUpper, 'QR CODE') || str_contains($channelUpper, 'QR')) {
-            return 500 + ($amount * 0.007); // Rp 500 + 0.7%
+        if ($amount <= 0) {
+            return 0;
+        }
+        $channelUpper = strtoupper(trim((string)$channel));
+        if ($channelUpper === '' || $channelUpper === 'SIMULATED') {
+            return 0;
         }
         if (str_contains($channelUpper, 'VA') || str_contains($channelUpper, 'VIRTUAL') || str_contains($channelUpper, 'BANK') || str_contains($channelUpper, 'TRANSFER')) {
             return 4000; // Rp 4.000
+        }
+        if (str_contains($channelUpper, 'QRIS') || str_contains($channelUpper, 'QR CODE') || str_contains($channelUpper, 'QR') || str_contains($channelUpper, 'XENITH')) {
+            return 500 + ($amount * 0.007); // Rp 500 + 0.7%
         }
         return 0;
     }

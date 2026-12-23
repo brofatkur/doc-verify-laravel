@@ -76,15 +76,18 @@
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 font-mono">
                     Rp {{ number_format($realXenithBalance ?? $totalInflowNet, 0, ',', '.') }}
                 </h3>
-                <div class="mt-1.5 flex items-center justify-between text-[11px] font-medium">
-                    <span class="flex items-center gap-1 text-emerald-600 font-bold">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Total Gabungan Gateway
-                    </span>
+                <div class="mt-1.5 space-y-0.5 text-[11px] font-medium">
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-1 text-emerald-600 font-bold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Tersedia: Rp {{ number_format($balanceData['available_balance'] ?? $realXenithBalance, 0, ',', '.') }}
+                        </span>
+                        <span class="text-slate-400 font-mono">{{ $totalPayinCount }} Trx Riil</span>
+                    </div>
                     @if(($balanceData['pending_balance'] ?? 0) > 0)
-                        <span class="text-amber-600 font-bold font-mono">Pending: Rp {{ number_format($balanceData['pending_balance'], 0, ',', '.') }}</span>
-                    @else
-                        <span class="text-slate-400 font-mono">{{ $totalPayinCount }} Trx Lunas</span>
+                        <div class="text-amber-600 font-bold font-mono text-[10px]">
+                            Pending Settlement: Rp {{ number_format($balanceData['pending_balance'], 0, ',', '.') }}
+                        </div>
                     @endif
                 </div>
             </div>
@@ -589,9 +592,15 @@
                                     @endif
                                 </td>
                                 <td class="py-3.5 px-4 whitespace-nowrap">
-                                    <span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-800 uppercase font-mono">
-                                        {{ $order->payment_method ?: ($order->payment_channel ?: 'QRIS') }}
-                                    </span>
+                                    @if($order->is_simulated)
+                                        <span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-200 text-slate-600 uppercase font-mono" title="Transaksi simulasi lama — tidak dihitung dalam kas riil & bagi hasil">
+                                            SIMULASI (NON-KAS)
+                                        </span>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-800 uppercase font-mono">
+                                            {{ $order->payment_method ?: ($order->payment_channel ?: 'QRIS') }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     @if(in_array(strtolower($order->status), ['success', 'paid', 'completed', 'settled']))

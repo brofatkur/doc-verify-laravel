@@ -48,6 +48,9 @@ class MonthlyPayoutCommand extends Command
             $topupTrxs = \App\Models\PaymentTransaction::whereIn('status', ['paid', 'success', 'completed', 'settled'])
                 ->where('transaction_no', 'not like', 'MEMBER-REG-%')
                 ->where('transaction_no', 'not like', 'MEMBER-REN-%')
+                ->where(function ($q) {
+                    $q->whereNull('payment_method')->orWhere('payment_method', '!=', 'SIMULATED');
+                })
                 ->get();
             $topupNetInflow = (float)$topupTrxs->sum(fn($t) => $t->effective_net);
         }
