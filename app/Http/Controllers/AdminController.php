@@ -85,7 +85,19 @@ class AdminController extends Controller
         $totalDocs = $documents->count();
         $totalQrCodes = $documents->where('is_qr_generated', true)->count();
 
-        return view('admin.dashboard', compact('isSuperAdmin', 'isAdmin', 'documents', 'totalDocs', 'totalQrCodes'));
+        // Translator's own grouped document type distribution statistics
+        $rawDocTypeStats = Document::where('translator_id', $user->id)
+            ->groupBy('document_type')
+            ->selectRaw('document_type, count(*) as count')
+            ->orderBy('count', 'desc')
+            ->get();
+        $rawDocTypeVariantsCount = $rawDocTypeStats->count();
+        $docTypeStats = \App\Models\DocumentType::groupDistribution($rawDocTypeStats);
+
+        return view('admin.dashboard', compact(
+            'isSuperAdmin', 'isAdmin', 'documents', 'totalDocs', 'totalQrCodes',
+            'docTypeStats', 'rawDocTypeVariantsCount'
+        ));
     }
 
     public function createDocument()

@@ -819,6 +819,73 @@
             </div>
         </div>
 
+        <!-- Translator Document Type Distribution Statistics -->
+        @if(isset($docTypeStats) && !$docTypeStats->isEmpty())
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Statistik Tipe Dokumen Saya</span>
+                    </h3>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[11px] font-semibold text-slate-500">
+                            {{ $docTypeStats->count() }} kategori
+                            @if(isset($rawDocTypeVariantsCount) && $rawDocTypeVariantsCount > $docTypeStats->count())
+                                &bull; Dari <strong class="text-slate-700">{{ number_format($rawDocTypeVariantsCount, 0, ',', '.') }}</strong> variasi penulisan
+                            @endif
+                        </span>
+                        @if($docTypeStats->count() > 8)
+                            <button
+                                type="button"
+                                id="btn-toggle-translator-stats"
+                                onclick="toggleTranslatorDocStats()"
+                                class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
+                            >
+                                Lihat Semua ({{ $docTypeStats->count() }})
+                            </button>
+                        @endif
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+                    @foreach($docTypeStats as $idx => $stat)
+                        @php
+                            $percentage = $totalDocs > 0 ? round(($stat->count / $totalDocs) * 100, 1) : 0;
+                            $variantsCount = $stat->variants_count ?? 1;
+                            $sampleText = $stat->sample_variants_text ?? $stat->document_type;
+                            $isExtra = $idx >= 8;
+                        @endphp
+                        <div class="{{ $isExtra ? 'hidden translator-stat-extra ' : '' }}bg-slate-50 border border-slate-200/70 hover:border-emerald-300 transition rounded-xl p-3.5 space-y-1.5" title="Mencakup: {{ $sampleText }}">
+                            <span class="block text-slate-600 text-[11px] font-extrabold tracking-tight leading-snug line-clamp-2 min-h-[28px]">{{ $stat->document_type }}</span>
+                            <div class="flex items-baseline justify-between gap-1.5">
+                                <div class="flex items-baseline gap-1.5">
+                                    <span class="text-xl font-black text-slate-900">{{ number_format($stat->count, 0, ',', '.') }}</span>
+                                    <span class="text-xs text-emerald-700 font-bold">({{ $percentage }}%)</span>
+                                </div>
+                                @if($variantsCount > 1)
+                                    <span class="text-[10px] font-semibold text-slate-400">{{ $variantsCount }} variasi</span>
+                                @endif
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-1 overflow-hidden">
+                                <div class="bg-emerald-600 h-1.5 rounded-full" style="width: {{ min(100, max(2, $percentage)) }}%"></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @if($docTypeStats->count() > 8)
+                <script>
+                    function toggleTranslatorDocStats() {
+                        const extras = document.querySelectorAll('.translator-stat-extra');
+                        const btn = document.getElementById('btn-toggle-translator-stats');
+                        if (!extras.length || !btn) return;
+                        const isCurrentlyHidden = extras[0].classList.contains('hidden');
+                        extras.forEach(el => el.classList.toggle('hidden', !isCurrentlyHidden));
+                        btn.innerText = isCurrentlyHidden ? 'Ringkas (Top 8)' : 'Lihat Semua ({{ $docTypeStats->count() }})';
+                    }
+                </script>
+            @endif
+        @endif
+
         <!-- Document List -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             <!-- Search Filter Bar (REV-04) & Quick Export Excel -->
