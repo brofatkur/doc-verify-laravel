@@ -230,17 +230,17 @@
                 footer_copy: `Verband der beeidigten Übersetzer und Dolmetscher in Indonesien (IPPTI) & Justizministerium der Republik Indonesien.`
             },
             pt: {
-                card_title: "Cartão Oficial de Registro IPPTI",
+                card_title: "Cartão Oficial de Registo IPPTI",
                 verify_title: "Resultado da Verificação de Tradutor Juramentado",
-                verify_badge: "Ativo e Registrado",
+                verify_badge: "Ativo e Inscrito",
                 member_label: "Nº de Membro",
                 lang_services: "Par de Idiomas",
-                validity: "Validade do Registro",
+                validity: "Validade do Inscrição",
                 lifetime_label: "Vitalício",
-                sk_desc: "Declaração Completa do Decreto",
-                statement: `Confirma-se que o(a) tradutor(a) juramentado(a) <strong class="text-white font-bold">${name}</strong> está oficialmente registrado(a) como membro da IPPTI e é tradutor(a) juramentado(a) certificado(a) pelo <strong class="text-white font-bold">Ministério da Justiça da República da Indonésia</strong> conforme o Decreto nº <strong class="text-white font-bold">${noSkKemenkum}</strong>, emitido em <strong class="text-white font-bold">${tglSk}</strong>.`,
+                sk_desc: "Declaração relativa ao decreto de nomeação",
+                statement: `Certifica-se que <strong class="text-white font-bold">${name}</strong> se encontra oficialmente inscrito(a) como membro da IPPTI e devidamente habilitado(a) a exercer a atividade de tradutor(a) juramentado(a) pelo <strong class="text-white font-bold">Ministério da Justiça da República da Indonésia</strong>, nos termos do Decreto n.º <strong class="text-white font-bold">${noSkKemenkum}</strong>, de <strong class="text-white font-bold">${tglSk}</strong>.`,
                 footer_kemenkumham: `Ministério da Justiça da República da Indonésia &copy; Copyright ${currentYear}`,
-                official_photo: "Foto Oficial",
+                official_photo: "Fotografia Oficial",
                 back_home: "Voltar à Página Inicial",
                 footer_copy: `Associação de Tradutores e Intérpretes Juramentados da Indonésia (IPPTI) e Ministério da Justiça da República da Indonésia.`
             }

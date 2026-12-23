@@ -232,17 +232,17 @@
             },
             pt: {
                 title_trans: "Portal Oficial de Validação de Tradutores Juramentados",
-                hero_title: `Encontre Tradutores <br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-blue-400">Juramentados Oficiais.</span>`,
-                hero_desc: "Pesquise e valide a certificação oficial e a filiação de tradutores juramentados da Indonésia.",
+                hero_title: `Encontre tradutores juramentados <br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-blue-400">oficialmente reconhecidos.</span>`,
+                hero_desc: "Pesquise e verifique a certificação oficial e a filiação dos tradutores juramentados da Indonésia.",
                 tab_search_trans: "Pesquisar Tradutor",
-                label_trans: "Nome, Número de Membro ou Nº do Decreto do Ministério da Justiça da RI",
-                placeholder_trans: "Pesquisar nome do tradutor, idioma ou número de membro...",
-                desc_trans: "Pesquise tradutores juramentados registrados por Nome, Número do Decreto do Ministério da Justiça da RI, Número de Membro ou Par de Idiomas.",
+                label_trans: "Nome, Número de Membro ou Nº do Decreto do Ministério da Justiça da República da Indonésia",
+                placeholder_trans: "Pesquisar por nome do tradutor, língua ou número de membro…",
+                desc_trans: "Pesquise tradutores juramentados registados por nome, número do decreto do Ministério da Justiça da República da Indonésia, número de membro ou par linguístico.",
                 not_found_trans: "Tradutor não encontrado.",
                 nav_verify_doc: "Verificar Documento",
-                footer: "DocVerify IPPTI. Segurança Oficial em Tradução Juramentada.",
+                footer: "DocVerify IPPTI — Segurança na verificação de traduções juramentadas.",
                 results_header: "Resultados da Pesquisa:",
-                search_loading: "Pesquisando...",
+                search_loading: "A pesquisar…",
                 member_prefix: "Nº de Membro: "
             }
         };
