@@ -4,6 +4,8 @@
     $tglSkEn = '';
     $tglSkZh = '';
     $tglSkAr = '';
+    $tglSkDe = '';
+    $tglSkPt = '';
     $effectiveNoSk = '';
     if (isset($document) && $document && isset($document->translator) && $document->translator) {
         $effectiveNoSk = $document->translator->effective_no_sk;
@@ -16,11 +18,13 @@
                     $tglSkEn = $carbonDate->format('F d, Y');
                     $tglSkZh = $carbonDate->format('Y-m-d');
                     $tglSkAr = $carbonDate->format('Y-m-d');
+                    $tglSkDe = $carbonDate->format('d.m.Y');
+                    $tglSkPt = $carbonDate->format('d/m/Y');
                 } else {
-                    $tglSkId = $tglSkEn = $tglSkZh = $tglSkAr = $rawTgl;
+                    $tglSkId = $tglSkEn = $tglSkZh = $tglSkAr = $tglSkDe = $tglSkPt = $rawTgl;
                 }
             } catch (\Throwable $e) {
-                $tglSkId = $tglSkEn = $tglSkZh = $tglSkAr = $rawTgl;
+                $tglSkId = $tglSkEn = $tglSkZh = $tglSkAr = $tglSkDe = $tglSkPt = $rawTgl;
             }
         }
     }
@@ -153,6 +157,8 @@
                     <button onclick="changeLanguage('en')" id="lang-en" class="px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-900">EN</button>
                     <button onclick="changeLanguage('zh')" id="lang-zh" class="px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-900">ZH</button>
                     <button onclick="changeLanguage('ar')" id="lang-ar" class="px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-900">AR</button>
+                    <button onclick="changeLanguage('de')" id="lang-de" class="px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-900">DE</button>
+                    <button onclick="changeLanguage('pt')" id="lang-pt" class="px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-900">PT</button>
                 </div>
             </div>
         </div>
@@ -430,6 +436,8 @@
 
         const dateId = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->translatedFormat('d F Y') : '' }}";
         const dateEn = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->format('F d, Y') : '' }}";
+        const dateDe = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->format('d.m.Y') : '' }}";
+        const datePt = "{{ $document ? \Carbon\Carbon::parse($document->document_date)->format('d/m/Y') : '' }}";
         const memberNo = "{{ $document ? $document->translator->sk_number : '' }}";
         const isArchived = {{ ($document && $document->trashed()) ? 'true' : 'false' }};
 
@@ -573,6 +581,76 @@
                 footer_org_bottom: "IPPTI — جمعية المترجمين المحلفين والمترجمين الفوريين في إندونيسيا",
                 bottom_credit: isArchived ? "حالة المستند: ملغى" : "تم التحقق منه إلكترونياً وتشفيرياً",
                 sub_portal: "البوابة الرسمية للتحقق من الترجمة المحلفة",
+            },
+            de: {
+                cert_title: "E-ZERTIFIKAT",
+                cert_subtitle: "VERIFIZIERUNGSERGEBNIS",
+                cert_desc: "BEEIDIGT ÜBERSETZTES DOKUMENT",
+                badge_verified: "VERIFIED",
+                badge_cancelled: "REVOKED",
+                notice_title: isArchived ? "DOKUMENT WIDERRUFEN / STORNIERT" : "DOKUMENT OFFIZIELL VERIFIZIERT",
+                notice_desc: isArchived 
+                    ? "Diese Übersetzungsregistrierung wurde vom zuständigen Übersetzer widerrufen bzw. storniert und ist nicht mehr gültig."
+                    : "Dieses übersetzte Dokument wurde erfolgreich über das offizielle IPPTI-System verifiziert und gemäß den Registrierungsdaten als gültige beeidigte Übersetzung bestätigt.",
+                data_title: "VERIFIZIERUNGSDATEN",
+                reg_no: "Registrierungsnummer",
+                doc_id: "Dokumenten-ID",
+                status: "Verifizierungsstatus",
+                status_val: isArchived ? "Widerrufen / Revoked" : "VERIFIED",
+                trans_date: "Übersetzungsdatum",
+                doc_type: "Dokumentenart",
+                lang_pair: "Sprachpaar",
+                masked_name: "NAME IM DOKUMENT (MASKIERT)",
+                translator_title: "BEEIDIGTER ÜBERSETZER",
+                member_no: "IPPTI-Mitglieds-Nr.: " + memberNo,
+                translator_service: "Beeidigter Übersetzer für {{ $document ? ($document->translator->language_services ?: $document->language_pair) : '' }}",
+                decree_text: "Erlass des Justizministeriums der Republik Indonesien: {{ $effectiveNoSk }} {{ $tglSkDe ? 'vom ' . $tglSkDe : '' }}",
+                qr_title: "ECHTHEITSPRÜFUNG",
+                qr_caption: "QR-Code scannen, um die Echtheit des Zertifikats zu prüfen",
+                ver_time_label: "PRÜFZEITPUNKT:",
+                verify_time: "{{ now()->format('d.m.Y') }} • {{ now()->format('H:i') }} UTC+7",
+                banner_desc: "Dieses übersetzte Dokument wurde offiziell durch das IPPTI-Verifizierungssystem bestätigt.",
+                disclaimer_title: "OFFIZIELLER HAFTUNGSAUSSCHLUSS",
+                disclaimer_text: "Dieses elektronische Zertifikat bestätigt ausschließlich, dass die Daten des übersetzten Dokuments im IPPTI-System verifiziert wurden. Die Rechtsgültigkeit des physischen Dokuments beruht weiterhin auf dem Originalstempel, der Unterschrift des beeidigten Übersetzers und den geltenden gesetzlichen Vorschriften.",
+                footer_org: "VERBAND DER BEEIDIGTEN ÜBERSETZER UND DOLMETSCHER IN INDONESIEN",
+                footer_org_bottom: "IPPTI — Verband der beeidigten Übersetzer und Dolmetscher in Indonesien",
+                bottom_credit: isArchived ? "DOKUMENTENSTATUS: WIDERRUFEN" : "ELEKTRONISCH & KRYPTOGRAFISCH VERIFIZIERT",
+                sub_portal: "Offizielles Verifizierungsportal für beeidigte Übersetzungen",
+            },
+            pt: {
+                cert_title: "E-CERTIFICADO",
+                cert_subtitle: "RESULTADO DA VERIFICAÇÃO",
+                cert_desc: "DOCUMENTO DE TRADUÇÃO JURAMENTADA",
+                badge_verified: "VERIFIED",
+                badge_cancelled: "REVOKED",
+                notice_title: isArchived ? "DOCUMENTO REVOGADO / CANCELADO" : "DOCUMENTO OFICIALMENTE VERIFICADO",
+                notice_desc: isArchived 
+                    ? "Este registro de tradução foi revogado ou cancelado pelo respectivo tradutor e não é mais válido."
+                    : "Este documento traduzido foi verificado com sucesso pelo sistema oficial da IPPTI e declarado como tradução juramentada válida conforme os dados de registro.",
+                data_title: "DADOS DE VERIFICAÇÃO",
+                reg_no: "Número de Registro",
+                doc_id: "ID do Documento",
+                status: "Status da Verificação",
+                status_val: isArchived ? "Revogado / Revoked" : "VERIFIED",
+                trans_date: "Data da Tradução",
+                doc_type: "Tipo de Documento",
+                lang_pair: "Par de Idiomas",
+                masked_name: "NOME NO DOCUMENTO (OCULTADO)",
+                translator_title: "TRADUTOR JURAMENTADO",
+                member_no: "Nº de Membro IPPTI: " + memberNo,
+                translator_service: "Tradutor Juramentado para {{ $document ? ($document->translator->language_services ?: $document->language_pair) : '' }}",
+                decree_text: "Decreto do Ministério da Justiça da República da Indonésia: {{ $effectiveNoSk }} {{ $tglSkPt ? 'de ' . $tglSkPt : '' }}",
+                qr_title: "VERIFICAÇÃO DE AUTENTICIDADE",
+                qr_caption: "Escaneie o QR para verificar a autenticidade do certificado",
+                ver_time_label: "HORÁRIO DA VERIFICAÇÃO:",
+                verify_time: "{{ now()->format('d/m/Y') }} • {{ now()->format('H:i') }} UTC+7",
+                banner_desc: "Este documento traduzido foi verificado oficialmente pelo Sistema de Verificação da IPPTI.",
+                disclaimer_title: "AVISO LEGAL OFICIAL",
+                disclaimer_text: "Este certificado eletrônico declara apenas que os dados do documento traduzido foram verificados no sistema da IPPTI. A validade jurídica do documento físico continua dependendo do carimbo original, da assinatura do tradutor juramentado e da legislação aplicável.",
+                footer_org: "ASSOCIAÇÃO DE TRADUTORES E INTÉRPRETES JURAMENTADOS DA INDONÉSIA",
+                footer_org_bottom: "IPPTI — Associação de Tradutores e Intérpretes Juramentados da Indonésia",
+                bottom_credit: isArchived ? "STATUS DO DOCUMENTO: REVOGADO" : "VERIFICADO ELETRONICAMENTE E CRIPTOGRAFICAMENTE",
+                sub_portal: "Portal Oficial de Verificação de Tradução Juramentada",
             }
         };
 
@@ -608,7 +686,7 @@
                 'cert-label-reg-no': t.reg_no,
                 'cert-label-doc-id': t.doc_id,
                 'cert-label-trans-date': t.trans_date,
-                'cert-value-trans-date': currentLang === 'id' ? dateId : dateEn,
+                'cert-value-trans-date': currentLang === 'id' ? dateId : (currentLang === 'de' ? dateDe : (currentLang === 'pt' ? datePt : dateEn)),
                 'cert-label-status': t.status,
                 'cert-value-status': t.status_val,
                 'cert-label-doc-type': t.doc_type,
@@ -681,7 +759,7 @@
             }
 
             // Highlight language button
-            ['id', 'en', 'zh', 'ar'].forEach(l => {
+            ['id', 'en', 'zh', 'ar', 'de', 'pt'].forEach(l => {
                 const btn = document.getElementById(`lang-${l}`);
                 if (btn) {
                     if (l === currentLang) {

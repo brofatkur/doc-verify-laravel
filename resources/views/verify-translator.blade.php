@@ -64,6 +64,8 @@
                     <button onclick="changeLanguage('en')" id="lang-en" class="px-2.5 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-200">EN</button>
                     <button onclick="changeLanguage('zh')" id="lang-zh" class="px-2.5 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-200">ZH</button>
                     <button onclick="changeLanguage('ar')" id="lang-ar" class="px-2.5 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-200">AR</button>
+                    <button onclick="changeLanguage('de')" id="lang-de" class="px-2.5 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-200">DE</button>
+                    <button onclick="changeLanguage('pt')" id="lang-pt" class="px-2.5 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-200">PT</button>
                 </div>
             </div>
 
@@ -158,6 +160,7 @@
                 member_label: "No. Anggota",
                 lang_services: "Arah Bahasa",
                 validity: "Masa Aktif Registrasi",
+                lifetime_label: "Seumur Hidup",
                 sk_desc: "Keterangan SK Lengkap",
                 statement: `Benar bahwa penerjemah tersumpah atas nama <strong class="text-white font-bold">${name}</strong> terdaftar resmi sebagai anggota IPPTI dan merupakan penerjemah tersumpah di bawah <strong class="text-white font-bold">Kementerian Hukum Republik Indonesia</strong> sesuai SK nomor <strong class="text-white font-bold">${noSkKemenkum}</strong> yang ditetapkan pada tanggal <strong class="text-white font-bold">${tglSk}</strong>.`,
                 footer_kemenkumham: `Kementerian Hukum Republik Indonesia &copy; Copyright ${currentYear}`,
@@ -172,6 +175,7 @@
                 member_label: "Member ID",
                 lang_services: "Language Pairing",
                 validity: "Registration Validity",
+                lifetime_label: "Lifetime",
                 sk_desc: "Decree Full Statement",
                 statement: `It is verified that the sworn translator named <strong class="text-white font-bold">${name}</strong> is officially registered as a member of IPPTI and is a sworn translator certified under the <strong class="text-white font-bold">Ministry of Law of the Republic of Indonesia</strong> pursuant to decree number <strong class="text-white font-bold">${noSkKemenkum}</strong> issued on <strong class="text-white font-bold">${tglSk}</strong>.`,
                 footer_kemenkumham: `Ministry of Law of the Republic of Indonesia &copy; Copyright ${currentYear}`,
@@ -186,6 +190,7 @@
                 member_label: "成员编号",
                 lang_services: "翻译语言对",
                 validity: "注册有效期",
+                lifetime_label: "终身有效",
                 sk_desc: "法令完整声明",
                 statement: `确认以下名下的宣誓翻译员 <strong class="text-white font-bold">${name}</strong> 已正式注册为 IPPTI 成员，并根据 <strong class="text-white font-bold">${tglSk}</strong> 颁布的第 <strong class="text-white font-bold">${noSkKemenkum}</strong> 号法令获得<strong class="text-white font-bold">印度尼西亚共和国法律部</strong>认证。`,
                 footer_kemenkumham: `印度尼西亚共和国法律部 &copy; Copyright ${currentYear}`,
@@ -200,25 +205,57 @@
                 member_label: "رقم العضوية",
                 lang_services: "زوج اللغات للترجمة",
                 validity: "صلاحية التسجيل",
+                lifetime_label: "مدى الحياة",
                 sk_desc: "البيان الكامل للمرسوم",
                 statement: `يؤكد أن المترجم المحلف باسم <strong class="text-white font-bold">${name}</strong> مسجل رسمياً كعضو في IPPTI ومترجم محلف معتمد من قبل <strong class="text-white font-bold">وزارة القانون في جمهورية إندونيسيا</strong> بموجب المرسوم رقم <strong class="text-white font-bold">${noSkKemenkum}</strong> الصادر في <strong class="text-white font-bold">${tglSk}</strong>.`,
                 footer_kemenkumham: `وزارة القانون في جمهورية إندونيسيا &copy; Copyright ${currentYear}`,
                 official_photo: "الصورة الرسمية",
                 back_home: "العودة إلى الصفحة الرئيسية",
                 footer_copy: `جمعية المترجمين المحلفين والمترجمين الفوريين في إندونيسيا (IPPTI) ووزارة القانون في جمهورية إندونيسيا.`
+            },
+            de: {
+                card_title: "Offizielle IPPTI-Registrierungskarte",
+                verify_title: "Verifizierungsergebnis für beeidigte Übersetzer",
+                verify_badge: "Aktiv & Registriert",
+                member_label: "Mitglieds-Nr.",
+                lang_services: "Sprachrichtung",
+                validity: "Gültigkeit der Registrierung",
+                lifetime_label: "Lebenslang",
+                sk_desc: "Vollständige Angaben zum Erlass",
+                statement: `Hiermit wird bestätigt, dass der/die beeidigte Übersetzer/in <strong class="text-white font-bold">${name}</strong> offiziell als Mitglied der IPPTI registriert und gemäß dem Erlass Nr. <strong class="text-white font-bold">${noSkKemenkum}</strong> vom <strong class="text-white font-bold">${tglSk}</strong> vom <strong class="text-white font-bold">Justizministerium der Republik Indonesien</strong> als beeidigte/r Übersetzer/in zugelassen ist.`,
+                footer_kemenkumham: `Justizministerium der Republik Indonesien &copy; Copyright ${currentYear}`,
+                official_photo: "Offizielles Foto",
+                back_home: "Zurück zur Startseite",
+                footer_copy: `Verband der beeidigten Übersetzer und Dolmetscher in Indonesien (IPPTI) & Justizministerium der Republik Indonesien.`
+            },
+            pt: {
+                card_title: "Cartão Oficial de Registro IPPTI",
+                verify_title: "Resultado da Verificação de Tradutor Juramentado",
+                verify_badge: "Ativo e Registrado",
+                member_label: "Nº de Membro",
+                lang_services: "Par de Idiomas",
+                validity: "Validade do Registro",
+                lifetime_label: "Vitalício",
+                sk_desc: "Declaração Completa do Decreto",
+                statement: `Confirma-se que o(a) tradutor(a) juramentado(a) <strong class="text-white font-bold">${name}</strong> está oficialmente registrado(a) como membro da IPPTI e é tradutor(a) juramentado(a) certificado(a) pelo <strong class="text-white font-bold">Ministério da Justiça da República da Indonésia</strong> conforme o Decreto nº <strong class="text-white font-bold">${noSkKemenkum}</strong>, emitido em <strong class="text-white font-bold">${tglSk}</strong>.`,
+                footer_kemenkumham: `Ministério da Justiça da República da Indonésia &copy; Copyright ${currentYear}`,
+                official_photo: "Foto Oficial",
+                back_home: "Voltar à Página Inicial",
+                footer_copy: `Associação de Tradutores e Intérpretes Juramentados da Indonésia (IPPTI) e Ministério da Justiça da República da Indonésia.`
             }
         };
 
         let currentLang = localStorage.getItem('docverify_lang') || 'id';
+        if (!translations[currentLang]) currentLang = 'id';
 
         function changeLanguage(lang) {
-            currentLang = lang;
-            localStorage.setItem('docverify_lang', lang);
+            currentLang = translations[lang] ? lang : 'id';
+            localStorage.setItem('docverify_lang', currentLang);
             updateUILanguage();
         }
 
         function updateUILanguage() {
-            const t = translations[currentLang];
+            const t = translations[currentLang] || translations['id'];
             const isRtl = currentLang === 'ar';
 
             // Set layout direction
@@ -245,7 +282,7 @@
                 </div>
             ` : '';
 
-            const valMasaAktif = (currentLang === 'ar' && masaAktif === 'Seumur Hidup') ? 'مدى الحياة' : masaAktif;
+            const valMasaAktif = (masaAktif === 'Seumur Hidup' && t.lifetime_label) ? t.lifetime_label : masaAktif;
 
             document.getElementById('statement-body').innerHTML = `
                 <p>
@@ -265,7 +302,7 @@
             `;
 
             // Highlight language button
-            ['id', 'en', 'zh', 'ar'].forEach(l => {
+            ['id', 'en', 'zh', 'ar', 'de', 'pt'].forEach(l => {
                 const btn = document.getElementById(`lang-${l}`);
                 if (btn) {
                     if (l === currentLang) {

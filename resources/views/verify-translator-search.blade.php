@@ -67,6 +67,8 @@
                 <button onclick="changeLanguage('en')" id="lang-en" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-205">EN</button>
                 <button onclick="changeLanguage('zh')" id="lang-zh" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-205">ZH</button>
                 <button onclick="changeLanguage('ar')" id="lang-ar" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-205">AR</button>
+                <button onclick="changeLanguage('de')" id="lang-de" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-205">DE</button>
+                <button onclick="changeLanguage('pt')" id="lang-pt" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-400 hover:text-slate-205">PT</button>
             </div>
         </div>
     </header>
@@ -211,19 +213,50 @@
                 results_header: "نتائج البحث:",
                 search_loading: "جاري البحث...",
                 member_prefix: "رقم العضوية: "
+            },
+            de: {
+                title_trans: "Offizielles Validierungsportal für beeidigte Übersetzer",
+                hero_title: `Offizielle beeidigte <br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-blue-400">Übersetzer finden.</span>`,
+                hero_desc: "Suchen und überprüfen Sie die offizielle Zulassung und Mitgliedschaft indonesischer beeidigter Übersetzer.",
+                tab_search_trans: "Übersetzer suchen",
+                label_trans: "Name, Mitgliedsnummer oder Erlassnummer des Justizministeriums der RI",
+                placeholder_trans: "Name des Übersetzers, Sprache oder Mitgliedsnummer suchen...",
+                desc_trans: "Suchen Sie registrierte beeidigte Übersetzer nach Name, Erlassnummer des Justizministeriums der RI, Mitgliedsnummer oder Sprachrichtung.",
+                not_found_trans: "Übersetzer nicht gefunden.",
+                nav_verify_doc: "Dokument überprüfen",
+                footer: "DocVerify IPPTI. Offizielle Sicherheit für beeidigte Übersetzungen.",
+                results_header: "Suchergebnisse:",
+                search_loading: "Suche läuft...",
+                member_prefix: "Mitglieds-Nr.: "
+            },
+            pt: {
+                title_trans: "Portal Oficial de Validação de Tradutores Juramentados",
+                hero_title: `Encontre Tradutores <br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-blue-400">Juramentados Oficiais.</span>`,
+                hero_desc: "Pesquise e valide a certificação oficial e a filiação de tradutores juramentados da Indonésia.",
+                tab_search_trans: "Pesquisar Tradutor",
+                label_trans: "Nome, Número de Membro ou Nº do Decreto do Ministério da Justiça da RI",
+                placeholder_trans: "Pesquisar nome do tradutor, idioma ou número de membro...",
+                desc_trans: "Pesquise tradutores juramentados registrados por Nome, Número do Decreto do Ministério da Justiça da RI, Número de Membro ou Par de Idiomas.",
+                not_found_trans: "Tradutor não encontrado.",
+                nav_verify_doc: "Verificar Documento",
+                footer: "DocVerify IPPTI. Segurança Oficial em Tradução Juramentada.",
+                results_header: "Resultados da Pesquisa:",
+                search_loading: "Pesquisando...",
+                member_prefix: "Nº de Membro: "
             }
         };
 
         let currentLang = localStorage.getItem('docverify_lang') || 'id';
+        if (!translations[currentLang]) currentLang = 'id';
 
         function changeLanguage(lang) {
-            currentLang = lang;
-            localStorage.setItem('docverify_lang', lang);
+            currentLang = translations[lang] ? lang : 'id';
+            localStorage.setItem('docverify_lang', currentLang);
             updateUILanguage();
         }
 
         function updateUILanguage() {
-            const t = translations[currentLang];
+            const t = translations[currentLang] || translations['id'];
             const isRtl = currentLang === 'ar';
 
             // Set layout direction
@@ -253,8 +286,9 @@
             document.getElementById('footer-text').innerHTML = `&copy; ${new Date().getFullYear()} ${t.footer}`;
 
             // Highlight language button
-            ['id', 'en', 'zh', 'ar'].forEach(l => {
+            ['id', 'en', 'zh', 'ar', 'de', 'pt'].forEach(l => {
                 const btn = document.getElementById(`lang-${l}`);
+                if (!btn) return;
                 if (l === currentLang) {
                     btn.className = "px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer bg-emerald-600 text-white shadow-md";
                 } else {

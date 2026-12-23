@@ -64,7 +64,7 @@
             </a>
             <a href="/register" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold shadow-xs transition">
                 <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-                <span>Daftar Anggota IPPTI</span>
+                <span id="nav-register-member">Daftar Anggota IPPTI</span>
             </a>
 
             <!-- Language Switcher -->
@@ -73,6 +73,8 @@
                 <button onclick="changeLanguage('en')" id="lang-en" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-800">EN</button>
                 <button onclick="changeLanguage('zh')" id="lang-zh" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-800">ZH</button>
                 <button onclick="changeLanguage('ar')" id="lang-ar" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-800">AR</button>
+                <button onclick="changeLanguage('de')" id="lang-de" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-800">DE</button>
+                <button onclick="changeLanguage('pt')" id="lang-pt" class="px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer text-slate-500 hover:text-slate-800">PT</button>
             </div>
         </div>
     </header>
@@ -253,7 +255,6 @@
                 title_doc: "Portal Validasi Resmi Dokumen",
                 hero_title: "Cari Nomor Registrasi",
                 hero_desc: "",
-                hero_desc: "",
                 tab_reg: "Nomor Registrasi",
                 tab_qr: "Pindai QR",
                 label_reg: "Nomor Registrasi, Nama Pemilik, atau 8-Karakter ID Dokumen",
@@ -263,6 +264,7 @@
                 upload_qr_desc: "Mendukung jepretan kamera langsung & unggahan gambar",
                 desc_qr: "Gunakan kamera perangkat Anda untuk memindai kode QR verifikasi pada dokumen fisik, atau unggah foto/tangkapan layar kode QR.",
                 nav_verify_trans: "Verifikasi Penerjemah",
+                nav_register_member: "Daftar Anggota IPPTI",
                 footer: "IPPTI (Ikatan Penerjemah dan Pengalih Bahasa Tersumpah di Indonesia). Keamanan Terjemahan Tersumpah Resmi.",
                 scan_loading: "Membaca Berkas...",
                 scan_err_canvas: "Gagal memproses kanvas gambar.",
@@ -271,6 +273,7 @@
                 scan_err_load: "Gagal memuat berkas gambar.",
                 disambiguation_title: "Siapa nama penerjemah dokumen?",
                 disambiguation_instruction: "Silakan cek dokumen fisik, dan ketik nama di kolom jawaban.",
+                disambiguation_placeholder: "Ketik nama penerjemah di sini...",
                 disambiguation_footer: "Arahan: Harap pilih profil penerjemah yang tanda tangan dan stempelnya tertera pada dokumen fisik terjemahan Anda.",
                 disambiguation_choose: "Pilih & Verifikasi",
                 member_no: "No. Anggota",
@@ -279,7 +282,6 @@
             en: {
                 title_doc: "Official Document Validation Portal",
                 hero_title: "Search a Registration Number",
-                hero_desc: "",
                 hero_desc: "",
                 tab_reg: "Registration Number",
                 tab_qr: "Scan QR",
@@ -290,6 +292,7 @@
                 upload_qr_desc: "Supports direct camera shots & image uploads",
                 desc_qr: "Use your device camera to scan the verification QR code on the physical document, or upload a photo/screenshot of the QR code.",
                 nav_verify_trans: "Verify Translator",
+                nav_register_member: "Register IPPTI Member",
                 footer: "DocVerify IPPTI. Official Sworn Translation Security.",
                 scan_loading: "Scanning File...",
                 scan_err_canvas: "Failed to process image canvas.",
@@ -298,6 +301,7 @@
                 scan_err_load: "Failed to load image file.",
                 disambiguation_title: "Who is the translator of the document?",
                 disambiguation_instruction: "Please check the physical document, and type the name in the answer field.",
+                disambiguation_placeholder: "Type translator name here...",
                 disambiguation_footer: "Instruction: Please choose the translator profile whose signature and stamp appear on your physical translated document.",
                 disambiguation_choose: "Select & Verify",
                 member_no: "Member ID",
@@ -307,16 +311,16 @@
                 title_doc: "官方文件验证门户",
                 hero_title: "搜索注册编号",
                 hero_desc: "",
-                hero_desc: "",
                 tab_reg: "注册编号",
                 tab_qr: "扫描二维码",
                 label_reg: "注册编号、文件持有人姓名或8位文件 ID",
                 placeholder_reg: "例如: REG-Dutch-001, Budi Santoso 或 VFY7A8B9",
-                desc_reg: "通过搜索宣誓翻译员发放 of 注册号、文件持有人姓名或唯一的8位验证 ID 来验证文件。",
+                desc_reg: "通过搜索宣誓翻译员发放的注册号、文件持有人姓名或唯一的8位验证 ID 来验证文件。",
                 upload_qr: "拍摄照片或扫描二维码",
                 upload_qr_desc: "支持直接相机拍摄和图片上传",
                 desc_qr: "使用您的设备摄像头扫描纸质文件上的验证二维码，或上传二维码的照片/屏幕截图。",
                 nav_verify_trans: "验证翻译员",
+                nav_register_member: "注册 IPPTI 会员",
                 footer: "DocVerify IPPTI. 官方宣誓翻译安全。",
                 scan_loading: "正在读取文件...",
                 scan_err_canvas: "处理图像画布失败。",
@@ -325,6 +329,7 @@
                 scan_err_load: "加载图像文件失败。",
                 disambiguation_title: "该文件的翻译员是谁？",
                 disambiguation_instruction: "请检查纸质文件，并在答案字段中输入姓名。",
+                disambiguation_placeholder: "在此输入翻译员姓名...",
                 disambiguation_footer: "指导：请选择其签名和印章出现在您的翻译文件原件上的翻译员个人资料。",
                 disambiguation_choose: "选择并验证",
                 member_no: "成员 ID",
@@ -333,7 +338,6 @@
             ar: {
                 title_doc: "البوابة الرسمية للتحقق من المستندات",
                 hero_title: "البحث عن رقم التسجيل",
-                hero_desc: "",
                 hero_desc: "",
                 tab_reg: "رقم التسجيل",
                 tab_qr: "مسح رمز QR",
@@ -344,6 +348,7 @@
                 upload_qr_desc: "يدعم لقطات الكاميرا المباشرة وتحميل الصور",
                 desc_qr: "استخدم كاميرا جهازك لمسح رمز QR للتحقق على المستند الفعلي، أو قم بتحميل صورة/لقطة شاشة لرمز QR.",
                 nav_verify_trans: "التحقق من المترجم",
+                nav_register_member: "تسجيل عضو IPPTI",
                 footer: "DocVerify IPPTI. أمان الترجمة المحلفة الرسمية.",
                 scan_loading: "جاري فحص الملف...",
                 scan_err_canvas: "فشل في معالجة كانفاس الصورة.",
@@ -352,23 +357,81 @@
                 scan_err_load: "فشل في تحميل ملف الصورة.",
                 disambiguation_title: "من هو مترجم المستند؟",
                 disambiguation_instruction: "يرجى التحقق من المستند الورقي، وكتابة الاسم في حقل الإجابة.",
+                disambiguation_placeholder: "اكتب اسم المترجم هنا...",
                 disambiguation_footer: "إرشادات: يرجى اختيار ملف المترجم الذي يظهر توقيعه وختمه على مستند الترجمة الورقي الخاص بك.",
                 disambiguation_choose: "اختيار والتحقق",
                 member_no: "رقم العضوية",
                 disambiguation_prompt: "اكتب جزءاً من الاسم الأول/الأوسط/الأخير للمترجم لعرض نتائج التحقق."
             },
+            de: {
+                title_doc: "Offizielles Dokumenten-Validierungsportal",
+                hero_title: "Registrierungsnummer suchen",
+                hero_desc: "",
+                tab_reg: "Registrierungsnummer",
+                tab_qr: "QR-Code scannen",
+                label_reg: "Registrierungsnummer, Name des Inhabers oder 8-stellige Dokumenten-ID",
+                placeholder_reg: "Beispiel: REG-Deutsch-001, Budi Santoso oder VFY7A8B9",
+                desc_reg: "Überprüfen Sie ein Dokument anhand der Registrierungsnummer, des Namens des Dokumenteninhabers oder der eindeutigen 8-stelligen Verifizierungs-ID.",
+                upload_qr: "Foto aufnehmen oder QR-Code scannen",
+                upload_qr_desc: "Unterstützt direkte Kameraaufnahmen & Bilduploads",
+                desc_qr: "Verwenden Sie die Kamera Ihres Geräts, um den Verifizierungs-QR-Code auf dem physischen Dokument zu scannen, oder laden Sie ein Foto/einen Screenshot des QR-Codes hoch.",
+                nav_verify_trans: "Übersetzer überprüfen",
+                nav_register_member: "IPPTI-Mitglied registrieren",
+                footer: "DocVerify IPPTI. Offizielle Sicherheit für beeidigte Übersetzungen.",
+                scan_loading: "Datei wird gelesen...",
+                scan_err_canvas: "Bildverarbeitung fehlgeschlagen.",
+                scan_err_qr: "Kein lesbarer QR-Code gefunden. Bitte versuchen Sie es mit einem schärferen Bild erneut.",
+                scan_err_decode: "Dieser QR-Code wird nicht als gültige DocVerify-Verifizierungs-URL oder Dokumenten-ID erkannt.",
+                scan_err_load: "Bilddatei konnte nicht geladen werden.",
+                disambiguation_title: "Wie lautet der Name des Dokumentenübersetzers?",
+                disambiguation_instruction: "Bitte prüfen Sie das physische Dokument und geben Sie den Namen in das Antwortfeld ein.",
+                disambiguation_placeholder: "Name des Übersetzers hier eingeben...",
+                disambiguation_footer: "Hinweis: Bitte wählen Sie das Profil des Übersetzers aus, dessen Unterschrift und Stempel auf Ihrer physischen Übersetzung erscheinen.",
+                disambiguation_choose: "Auswählen & Überprüfen",
+                member_no: "Mitglieds-Nr.",
+                disambiguation_prompt: "Geben Sie einen Teil des Vor-, Mittel- oder Nachnamens des Übersetzers ein, um die Verifizierungsergebnisse anzuzeigen."
+            },
+            pt: {
+                title_doc: "Portal Oficial de Validação de Documentos",
+                hero_title: "Pesquisar Número de Registro",
+                hero_desc: "",
+                tab_reg: "Número de Registro",
+                tab_qr: "Escanear QR",
+                label_reg: "Número de Registro, Nome do Titular ou ID do Documento de 8 Caracteres",
+                placeholder_reg: "Exemplo: REG-Portugues-001, Budi Santoso ou VFY7A8B9",
+                desc_reg: "Verifique o documento pesquisando o número de registro, o nome do titular do documento ou o ID exclusivo de verificação de 8 caracteres.",
+                upload_qr: "Tirar Foto ou Escanear QR",
+                upload_qr_desc: "Suporta captura direta pela câmera e envio de imagens",
+                desc_qr: "Use a câmera do seu dispositivo para escanear o código QR de verificação no documento físico ou envie uma foto/captura de tela do código QR.",
+                nav_verify_trans: "Verificar Tradutor",
+                nav_register_member: "Cadastrar Membro IPPTI",
+                footer: "DocVerify IPPTI. Segurança Oficial em Tradução Juramentada.",
+                scan_loading: "Lendo arquivo...",
+                scan_err_canvas: "Falha ao processar a tela da imagem.",
+                scan_err_qr: "Não foi possível encontrar um código QR legível. Tente escanear novamente com uma imagem mais nítida.",
+                scan_err_decode: "Este código QR não é reconhecido como uma URL de verificação DocVerify ou um ID de documento válido.",
+                scan_err_load: "Falha ao carregar o arquivo de imagem.",
+                disambiguation_title: "Qual é o nome do tradutor do documento?",
+                disambiguation_instruction: "Por favor, verifique o documento físico e digite o nome no campo de resposta.",
+                disambiguation_placeholder: "Digite o nome do tradutor aqui...",
+                disambiguation_footer: "Orientação: Selecione o perfil do tradutor cuja assinatura e carimbo constam no seu documento físico traduzido.",
+                disambiguation_choose: "Selecionar e Verificar",
+                member_no: "Nº de Membro",
+                disambiguation_prompt: "Digite parte do primeiro nome, nome do meio ou sobrenome do tradutor para exibir os resultados da verificação."
+            },
         };
 
         let currentLang = localStorage.getItem('docverify_lang') || 'id';
+        if (!translations[currentLang]) currentLang = 'id';
 
         function changeLanguage(lang) {
-            currentLang = lang;
-            localStorage.setItem('docverify_lang', lang);
+            currentLang = translations[lang] ? lang : 'id';
+            localStorage.setItem('docverify_lang', currentLang);
             updateUILanguage();
         }
 
         function updateUILanguage() {
-            const t = translations[currentLang];
+            const t = translations[currentLang] || translations['id'];
             const isRtl = currentLang === 'ar';
 
             // Set layout direction
@@ -387,6 +450,8 @@
 
             // Update text nodes
             document.getElementById('nav-verify-trans').innerText = t.nav_verify_trans;
+            const navRegMember = document.getElementById('nav-register-member');
+            if (navRegMember) navRegMember.innerText = t.nav_register_member;
             document.getElementById('hero-badge').innerHTML = `<span class="flex h-2 w-2 rounded-full bg-blue-600 animate-pulse"></span>${t.title_doc}`;
             document.getElementById('hero-title').innerHTML = t.hero_title;
             document.getElementById('hero-desc').innerText = t.hero_desc;
@@ -403,16 +468,19 @@
             // Update modal text if elements are present
             const mTitle = document.getElementById('modal-disambiguation-title');
             const mInstruction = document.getElementById('modal-disambiguation-instruction');
+            const mInput = document.getElementById('disambiguation-answer-input');
             const mFooter = document.getElementById('modal-disambiguation-footer');
             const mPrompt = document.getElementById('label-disambiguation-prompt');
             if (mTitle) mTitle.innerText = t.disambiguation_title;
             if (mInstruction) mInstruction.innerText = t.disambiguation_instruction;
+            if (mInput) mInput.placeholder = t.disambiguation_placeholder;
             if (mFooter) mFooter.innerText = t.disambiguation_footer;
             if (mPrompt) mPrompt.innerText = t.disambiguation_prompt;
 
             // Highlight language button
-            ['id', 'en', 'zh', 'ar'].forEach(l => {
+            ['id', 'en', 'zh', 'ar', 'de', 'pt'].forEach(l => {
                 const btn = document.getElementById(`lang-${l}`);
+                if (!btn) return;
                 if (l === currentLang) {
                     btn.className = "px-2 py-1 rounded text-[10px] font-extrabold tracking-wider transition cursor-pointer bg-blue-950 text-white shadow-md";
                 } else {
