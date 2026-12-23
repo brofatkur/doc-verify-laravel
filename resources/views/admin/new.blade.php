@@ -99,23 +99,50 @@
                     </datalist>
                 </div>
 
+                @php
+                    $userAllowedLangs = isset($allowedLanguagePairs) ? $allowedLanguagePairs : (Auth::user() ? Auth::user()->allowedLanguagePairs() : []);
+                    $selectedNewLang = old('language_pair', count($userAllowedLangs) === 1 ? $userAllowedLangs[0] : '');
+                @endphp
                 <div class="space-y-2 md:col-span-2">
-                    <label htmlFor="language_pair" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Pasangan Bahasa</label>
-                    <input
-                        type="text"
-                        id="language_pair"
-                        name="language_pair"
-                        list="language-directions"
-                        value="{{ old('language_pair') }}"
-                        required
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-medium text-slate-800 placeholder-slate-400"
-                        placeholder="Contoh: Belanda - Indonesia"
-                    />
-                    <datalist id="language-directions">
-                        @foreach($languageDirections as $dir)
-                            <option value="{{ $dir->name }}">
-                        @endforeach
-                    </datalist>
+                    <label for="language_pair" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        Pasangan Bahasa <span class="text-emerald-600 normal-case font-bold">(Terkunci Sesuai SK Kemenkum RI Anda)</span>
+                    </label>
+                    @if(!empty($userAllowedLangs))
+                        <select
+                            id="language_pair"
+                            name="language_pair"
+                            required
+                            class="w-full px-4 py-3 border border-emerald-300 bg-emerald-50/30 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-bold text-slate-800 cursor-pointer"
+                        >
+                            @if(count($userAllowedLangs) > 1)
+                                <option value="">-- Pilih Pasangan Bahasa Sesuai SK Anda --</option>
+                            @endif
+                            @foreach($userAllowedLangs as $allowedDir)
+                                <option value="{{ $allowedDir }}" {{ $selectedNewLang === $allowedDir ? 'selected' : '' }}>
+                                    {{ $allowedDir }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0"></i>
+                            <span>
+                                Anda hanya dapat menginput arah bahasa yang tercantum di SK resmi Anda (<strong>{{ implode(', ', $userAllowedLangs) }}</strong>).
+                                Punya SK arah bahasa baru? <a href="/admin/profile#pengajuan-perubahan-sk" class="text-emerald-700 font-bold hover:underline">Ajukan perubahan SK di Profil</a>.
+                            </span>
+                        </p>
+                    @else
+                        <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-2">
+                            <p class="font-extrabold flex items-center gap-1.5">
+                                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
+                                <span>Arah Bahasa SK Belum Terdaftar di Profil Anda</span>
+                            </p>
+                            <p class="leading-relaxed">Anda belum dapat mendaftarkan dokumen karena daftar arah bahasa SK Kemenkum RI pada profil Anda masih kosong. Silakan ajukan perubahan arah bahasa dengan mengunggah SK Kemenkum RI terbaru untuk disetujui Admin IPPTI.</p>
+                            <a href="/admin/profile#pengajuan-perubahan-sk" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs transition">
+                                <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                                <span>Ajukan Arah Bahasa &amp; Upload SK di Profil</span>
+                            </a>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -125,7 +152,11 @@
                 <a href="/admin" class="px-6 py-2.5 border border-slate-300 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition-all duration-150 text-sm">
                     Batal
                 </a>
-                <button type="submit" class="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200 shadow-sm text-sm cursor-pointer">
+                <button
+                    type="submit"
+                    @if(empty($userAllowedLangs)) disabled @endif
+                    class="flex items-center gap-2 px-6 py-2.5 {{ empty($userAllowedLangs) ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] cursor-pointer shadow-sm' }} rounded-xl font-semibold transition-all duration-200 text-sm"
+                >
                     <i data-lucide="save" class="w-4 h-4"></i>
                     <span>Simpan Dokumen</span>
                 </button>

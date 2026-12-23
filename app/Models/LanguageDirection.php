@@ -57,31 +57,37 @@ class LanguageDirection extends Model
         }
 
         $normalizedText = static::canonicalKey($text);
-        $matched = [];
+        $matchedByKey = [];
+
+        // Build canonical map preferring cleanly spaced "A - B" labels if legacy duplicates exist in Master Data
+        $masterMap = [];
+        foreach ($masters as $m) {
+            $k = static::canonicalKey($m);
+            if ($k === '') {
+                continue;
+            }
+            if (!isset($masterMap[$k]) || (!str_contains($masterMap[$k], ' - ') && str_contains($m, ' - '))) {
+                $masterMap[$k] = $m;
+            }
+        }
 
         // 1. Direct token split match (comma, semicolon, newline, '&', ' dan ')
         $parts = preg_split('/[,;\r\n&]+|\s+dan\s+/i', $text) ?: [];
-        $masterMap = [];
-        foreach ($masters as $m) {
-            $masterMap[static::canonicalKey($m)] = $m;
-        }
-
         foreach ($parts as $part) {
             $key = static::canonicalKey($part);
             if ($key !== '' && isset($masterMap[$key])) {
-                $matched[$masterMap[$key]] = true;
+                $matchedByKey[$key] = $masterMap[$key];
             }
         }
 
         // 2. Substring match on normalized string (catches space-separated legacy entries like "INDONESIA - INGGRIS INGGRIS - INDONESIA")
-        foreach ($masters as $m) {
-            $mKey = static::canonicalKey($m);
-            if ($mKey !== '' && str_contains($normalizedText, $mKey)) {
-                $matched[$m] = true;
+        foreach ($masterMap as $mKey => $officialLabel) {
+            if ($mKey !== '' && !isset($matchedByKey[$mKey]) && str_contains($normalizedText, $mKey)) {
+                $matchedByKey[$mKey] = $officialLabel;
             }
         }
 
-        return array_keys($matched);
+        return array_values($matchedByKey);
     }
 
     /**

@@ -40,9 +40,25 @@ class AdminController extends Controller
                 ->orderBy('count', 'desc')
                 ->get();
 
+            // Pending Translator SK & Language Direction Change Requests for Admin Approval
+            $pendingSkChangeRequests = collect();
+            $languageDirections = collect();
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('profile_change_requests')) {
+                    $pendingSkChangeRequests = \App\Models\ProfileChangeRequest::with('user')
+                        ->where('status', 'pending')
+                        ->orderBy('created_at', 'desc')
+                        ->get();
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('language_directions')) {
+                    $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+                }
+            } catch (\Throwable $e) {}
+
             return view('admin.dashboard', compact(
                 'isSuperAdmin', 'isAdmin', 'translators', 'documents', 
-                'totalTranslators', 'totalDocs', 'totalQrCodes', 'docTypeStats'
+                'totalTranslators', 'totalDocs', 'totalQrCodes', 'docTypeStats',
+                'pendingSkChangeRequests', 'languageDirections'
             ));
         }
 
@@ -86,7 +102,10 @@ class AdminController extends Controller
 
         $documentTypes = \App\Models\DocumentType::orderBy('name', 'asc')->get();
         $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
-        return view('admin.new', compact('documentTypes', 'languageDirections'));
+        $allowedLanguagePairs = ($user && $user->role === 'TRANSLATOR')
+            ? $user->allowedLanguagePairs()
+            : $languageDirections->pluck('name')->all();
+        return view('admin.new', compact('documentTypes', 'languageDirections', 'allowedLanguagePairs'));
     }
 
     public function editDocument($id)
@@ -111,8 +130,11 @@ class AdminController extends Controller
 
         $documentTypes = \App\Models\DocumentType::orderBy('name', 'asc')->get();
         $languageDirections = \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+        $allowedLanguagePairs = ($user && $user->role === 'TRANSLATOR')
+            ? $user->allowedLanguagePairs()
+            : $languageDirections->pluck('name')->all();
 
-        return view('admin.edit', compact('document', 'documentTypes', 'languageDirections'));
+        return view('admin.edit', compact('document', 'documentTypes', 'languageDirections', 'allowedLanguagePairs'));
     }
 
     public function profile()
@@ -123,7 +145,130 @@ class AdminController extends Controller
             $user->language_services,
             $languageDirections->pluck('name')->all()
         );
-        return view('admin.profile', compact('user', 'languageDirections', 'selectedLanguageDirections'));
+        $pendingChangeRequest = null;
+        $recentChangeRequests = collect();
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('profile_change_requests')) {
+                $pendingChangeRequest = \App\Models\ProfileChangeRequest::where('user_id', $user->id)
+                    ->where('status', 'pending')
+                    ->latest()
+                    ->first();
+                $recentChangeRequests = \App\Models\ProfileChangeRequest::with('reviewer')
+                    ->where('user_id', $user->id)
+                    ->orderBy('created_at', 'desc')
+                    ->limit(5)
+                    ->get();
+            }
+        } catch (\Throwable $e) {}
+
+        return view('admin.profile', compact(
+            'user', 'languageDirections', 'selectedLanguageDirections',
+            'pendingChangeRequest', 'recentChangeRequests'
+        ));
+    }
+
+    /**
+     * Admin approves a translator's SK Kemenkum RI & Language Direction change request.
+     * Admin can also refine the selected official Master Data language directions before applying.
+     */
+    public function approveSkChangeRequest(Request $request, $id)
+    {
+        $currentUser = Auth::user();
+        if ($currentUser->role !== 'SUPERADMIN' && $currentUser->role !== 'ADMIN') {
+            return back()->withErrors(['error' => 'Akses ditolak.']);
+        }
+
+        $changeReq = \App\Models\ProfileChangeRequest::with('user')->findOrFail($id);
+        if ($changeReq->status !== 'pending') {
+            return back()->withErrors(['error' => 'Pengajuan ini sudah diproses sebelumnya.']);
+        }
+
+        $targetUser = $changeReq->user;
+        if (!$targetUser) {
+            return back()->withErrors(['error' => 'Akun penerjemah terkait tidak ditemukan.']);
+        }
+
+        $finalNoSk = $request->filled('no_sk_kemenkum')
+            ? trim((string)$request->no_sk_kemenkum)
+            : trim((string)$changeReq->requested_no_sk_kemenkum);
+        $finalTglSk = $request->filled('tgl_sk')
+            ? trim((string)$request->tgl_sk)
+            : trim((string)$changeReq->requested_tgl_sk);
+
+        $rawLangs = $request->has('language_services')
+            ? $request->input('language_services', [])
+            : $changeReq->requested_language_services;
+        $finalLangsArr = \App\Models\LanguageDirection::filterValidMasterSelection($rawLangs);
+        if (empty($finalLangsArr)) {
+            return back()->withErrors(['error' => 'Pilih minimal 1 arah bahasa baku dari Master Data sebelum menyetujui pengajuan.']);
+        }
+        $finalLangsStr = implode(', ', $finalLangsArr);
+        $finalSkLengkap = $finalNoSk ? trim($finalNoSk . ($finalTglSk ? ' tanggal ' . $finalTglSk : '')) : $targetUser->sk_lengkap;
+
+        $beforeUser = $targetUser->toArray();
+        $userUpdate = [
+            'no_sk_kemenkum' => $finalNoSk,
+            'tgl_sk' => $finalTglSk,
+            'sk_lengkap' => $finalSkLengkap,
+            'language_services' => $finalLangsStr,
+        ];
+        if (!empty($changeReq->sk_document_path)) {
+            $userUpdate['sk_document_path'] = $changeReq->sk_document_path;
+        }
+        $targetUser->update($userUpdate);
+
+        $changeReq->update([
+            'status' => 'approved',
+            'requested_no_sk_kemenkum' => $finalNoSk,
+            'requested_tgl_sk' => $finalTglSk,
+            'requested_language_services' => $finalLangsStr,
+            'reviewed_by' => $currentUser->id,
+            'reviewed_at' => now(),
+            'admin_notes' => $request->filled('admin_notes') ? trim((string)$request->admin_notes) : 'Disetujui sesuai dokumen SK Kemenkum RI terbaru.',
+        ]);
+
+        \App\Models\AuditLog::log('APPROVE_SK_CHANGE_REQUEST', \App\Models\ProfileChangeRequest::class, $changeReq->id, $beforeUser, $targetUser->fresh()->toArray());
+
+        return back()->with(
+            'success',
+            "Pengajuan perubahan data SK & Arah Bahasa milik '{$targetUser->name}' telah disetujui dan diterapkan ({$finalLangsStr})!"
+        );
+    }
+
+    /**
+     * Admin rejects a translator's SK Kemenkum RI & Language Direction change request.
+     */
+    public function rejectSkChangeRequest(Request $request, $id)
+    {
+        $currentUser = Auth::user();
+        if ($currentUser->role !== 'SUPERADMIN' && $currentUser->role !== 'ADMIN') {
+            return back()->withErrors(['error' => 'Akses ditolak.']);
+        }
+
+        $changeReq = \App\Models\ProfileChangeRequest::with('user')->findOrFail($id);
+        if ($changeReq->status !== 'pending') {
+            return back()->withErrors(['error' => 'Pengajuan ini sudah diproses sebelumnya.']);
+        }
+
+        $reason = trim((string)$request->input('admin_notes', ''));
+        if ($reason === '') {
+            $reason = 'Dokumen SK Kemenkum RI tidak sesuai atau belum jelas. Mohon unggah ulang berkas SK resmi yang valid.';
+        }
+
+        $changeReq->update([
+            'status' => 'rejected',
+            'reviewed_by' => $currentUser->id,
+            'reviewed_at' => now(),
+            'admin_notes' => $reason,
+        ]);
+
+        \App\Models\AuditLog::log('REJECT_SK_CHANGE_REQUEST', \App\Models\ProfileChangeRequest::class, $changeReq->id, null, [
+            'user_id' => $changeReq->user_id,
+            'admin_notes' => $reason,
+        ]);
+
+        $targetName = $changeReq->user ? $changeReq->user->name : 'Penerjemah';
+        return back()->with('success', "Pengajuan perubahan data SK milik '{$targetName}' ditolak. Data profil lama tetap dipertahankan.");
     }
 
     // User management actions for Admin/Super Admin

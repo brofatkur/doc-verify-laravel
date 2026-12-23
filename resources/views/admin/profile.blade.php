@@ -193,30 +193,52 @@
                         />
                     </div>
 
-                    <div>
-                        <label for="no_sk_kemenkum" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Nomor SK Menteri Hukum Republik Indonesia</label>
-                        <input
-                            type="text"
-                            id="no_sk_kemenkum"
-                            name="no_sk_kemenkum"
-                            value="{{ old('no_sk_kemenkum', $user->effective_no_sk !== $user->sk_number ? $user->effective_no_sk : $user->no_sk_kemenkum) }}"
-                            class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
-                            placeholder="Contoh: AHU-75.AH.03.07.2022"
-                        />
-                        <p class="text-[10px] text-slate-400 mt-1">Otomatis tersinkronisasi ke Kartu Verifikasi Penerjemah & seluruh E-Certificate Hasil Verifikasi Dokumen.</p>
-                    </div>
+                    @if($user->role === 'TRANSLATOR')
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nomor SK Menteri Hukum RI (Terkunci)</label>
+                            <input
+                                type="text"
+                                disabled
+                                value="{{ $user->effective_no_sk !== $user->sk_number ? $user->effective_no_sk : ($user->no_sk_kemenkum ?: '-') }}"
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold font-mono cursor-not-allowed"
+                            />
+                        </div>
 
-                    <div>
-                        <label for="tgl_sk" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Tanggal SK Menteri Hukum Republik Indonesia</label>
-                        <input
-                            type="text"
-                            id="tgl_sk"
-                            name="tgl_sk"
-                            value="{{ old('tgl_sk', $user->effective_tgl_sk) }}"
-                            class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
-                            placeholder="Contoh: 5 Oktober 2022"
-                        />
-                    </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Tanggal SK Menteri Hukum RI (Terkunci)</label>
+                            <input
+                                type="text"
+                                disabled
+                                value="{{ $user->effective_tgl_sk ?: '-' }}"
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold cursor-not-allowed"
+                            />
+                        </div>
+                    @else
+                        <div>
+                            <label for="no_sk_kemenkum" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Nomor SK Menteri Hukum Republik Indonesia</label>
+                            <input
+                                type="text"
+                                id="no_sk_kemenkum"
+                                name="no_sk_kemenkum"
+                                value="{{ old('no_sk_kemenkum', $user->effective_no_sk !== $user->sk_number ? $user->effective_no_sk : $user->no_sk_kemenkum) }}"
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                                placeholder="Contoh: AHU-75.AH.03.07.2022"
+                            />
+                            <p class="text-[10px] text-slate-400 mt-1">Otomatis tersinkronisasi ke Kartu Verifikasi Penerjemah & seluruh E-Certificate Hasil Verifikasi Dokumen.</p>
+                        </div>
+
+                        <div>
+                            <label for="tgl_sk" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Tanggal SK Menteri Hukum Republik Indonesia</label>
+                            <input
+                                type="text"
+                                id="tgl_sk"
+                                name="tgl_sk"
+                                value="{{ old('tgl_sk', $user->effective_tgl_sk) }}"
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                                placeholder="Contoh: 5 Oktober 2022"
+                            />
+                        </div>
+                    @endif
 
                     <div>
                         <label for="nik" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">NIK / Nomor KTP</label>
@@ -256,21 +278,45 @@
 
                     <div class="md:col-span-2">
                         <label for="sk_document" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Salinan SK Menteri Hukum RI (PDF / JPG / PNG)</label>
-                        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-                            <input
-                                type="file"
-                                id="sk_document"
-                                name="sk_document"
-                                accept=".pdf,image/jpeg,image/png,image/jpg,image/webp"
-                                class="flex-1 text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-200 rounded-xl bg-white p-1.5 cursor-pointer"
-                            />
-                            @if($user->sk_document_path)
-                                <a href="{{ $user->sk_document_path }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition flex-shrink-0">
-                                    <i data-lucide="file-text" class="w-4 h-4"></i>
-                                    <span>Lihat Berkas SK Saat Ini</span>
-                                </a>
-                            @endif
-                        </div>
+                        @if($user->role === 'TRANSLATOR')
+                            <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                <div class="text-xs text-slate-600">
+                                    @if($user->sk_document_path)
+                                        Berkas SK resmi Anda tersimpan di sistem. Untuk memperbarui file SK, Nomor SK, atau Arah Bahasa, gunakan formulir <strong>Pengajuan Perubahan Data SK</strong> di bawah.
+                                    @else
+                                        Belum ada file SK terunggah. Silakan unggah melalui formulir <strong>Pengajuan Perubahan Data SK</strong> di bawah.
+                                    @endif
+                                </div>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    @if($user->sk_document_path)
+                                        <a href="{{ $user->sk_document_path }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition">
+                                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                                            <span>Lihat Berkas SK Saat Ini</span>
+                                        </a>
+                                    @endif
+                                    <a href="#pengajuan-perubahan-sk" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold transition">
+                                        <i data-lucide="file-up" class="w-4 h-4"></i>
+                                        <span>Ajukan Perubahan SK &amp; Arah Bahasa</span>
+                                    </a>
+                                </div>
+                            </div>
+                        @else
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <input
+                                    type="file"
+                                    id="sk_document"
+                                    name="sk_document"
+                                    accept=".pdf,image/jpeg,image/png,image/jpg,image/webp"
+                                    class="flex-1 text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-200 rounded-xl bg-white p-1.5 cursor-pointer"
+                                />
+                                @if($user->sk_document_path)
+                                    <a href="{{ $user->sk_document_path }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition flex-shrink-0">
+                                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                                        <span>Lihat Berkas SK Saat Ini</span>
+                                    </a>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -303,7 +349,7 @@
                         @endif
                     </div>
 
-                    @if($user->role === 'TRANSLATOR' && $user->isVerifiedTranslator())
+                    @if($user->role === 'TRANSLATOR')
                         <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                             @if(!empty($profileSelectedLangs))
                                 <div class="flex flex-wrap gap-2">
@@ -317,12 +363,12 @@
                             @elseif(!empty($user->language_services))
                                 <p class="text-sm font-semibold text-slate-700">{{ $user->language_services }}</p>
                             @else
-                                <p class="text-xs font-semibold text-amber-700">Belum ada arah bahasa terdaftar. Hubungi Admin IPPTI untuk melengkapi sesuai SK.</p>
+                                <p class="text-xs font-semibold text-amber-700">Belum ada arah bahasa terdaftar. Silakan ajukan perubahan arah bahasa dengan mengunggah SK Kemenkum RI di formulir bawah.</p>
                             @endif
                         </div>
                         <p class="text-[10px] text-rose-500 mt-1.5 flex items-center gap-1 font-semibold">
-                            <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
-                            <span>Arah bahasa tersertifikasi resmi yang sudah diverifikasi (mengikuti Master Data: Arah Bahasa) hanya dapat diubah oleh administrator IPPTI.</span>
+                            <i data-lucide="shield-alert" class="w-3.5 h-3.5 flex-shrink-0"></i>
+                            <span>Arah bahasa tidak dapat diedit langsung oleh penerjemah. Untuk perubahan/penambahan arah bahasa atau Nomor SK, ajukan persetujuan Admin pada bagian <a href="#pengajuan-perubahan-sk" class="underline font-extrabold text-amber-700">Pengajuan Perubahan Data SK &amp; Arah Bahasa</a> di bawah (wajib unggah dokumen SK Kemenkum RI terbaru).</span>
                         </p>
                     @else
                         <input type="hidden" name="language_services_submitted" value="1" />
@@ -405,6 +451,231 @@
             </div>
         </form>
     </div>
+
+    @if($user->role === 'TRANSLATOR')
+        <!-- ========================================================== -->
+        <!-- PENGAJUAN PERUBAHAN DATA SK KEMENKUM RI & ARAH BAHASA      -->
+        <!-- ========================================================== -->
+        @php
+            $reqOldLangs = old('requested_language_services');
+            if ($reqOldLangs === null) {
+                $reqOldLangs = $profileSelectedLangs ?? [];
+            }
+            if (!is_array($reqOldLangs)) {
+                $reqOldLangs = [];
+            }
+            $defaultReqNoSk = old('requested_no_sk_kemenkum', $user->effective_no_sk !== $user->sk_number ? $user->effective_no_sk : $user->no_sk_kemenkum);
+            $defaultReqTglSk = old('requested_tgl_sk', $user->effective_tgl_sk);
+        @endphp
+        <div id="pengajuan-perubahan-sk" class="bg-white rounded-2xl shadow-sm border-2 border-amber-200 overflow-hidden scroll-mt-24">
+            <div class="p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-200">
+                            <i data-lucide="file-badge" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Pengajuan Perubahan Data SK Kemenkum RI &amp; Arah Bahasa</h2>
+                            <p class="text-xs text-slate-500">Perubahan Nomor SK, Tanggal SK, atau Arah Bahasa wajib melampirkan <strong>dokumen SK Kemenkum RI terbaru</strong> dan menunggu persetujuan Pengurus Admin IPPTI.</p>
+                        </div>
+                    </div>
+                    @if(isset($pendingChangeRequest) && $pendingChangeRequest)
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300 self-start sm:self-auto">
+                            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
+                            <span>MENUNGGU PERSETUJUAN ADMIN</span>
+                        </span>
+                    @endif
+                </div>
+
+                @if(isset($pendingChangeRequest) && $pendingChangeRequest)
+                    <!-- Status Pengajuan Pending -->
+                    <div class="p-5 rounded-2xl bg-amber-50 border border-amber-300 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <p class="text-sm font-extrabold text-amber-950">Pengajuan Anda Sedang Ditinjau oleh Admin IPPTI</p>
+                                <p class="text-[11px] text-amber-800">Diajukan pada {{ $pendingChangeRequest->created_at->format('d/m/Y H:i') }} WIB. Data profil lama tetap berlaku hingga pengajuan disetujui.</p>
+                            </div>
+                            <form action="/admin/profile/sk-change-request/{{ $pendingChangeRequest->id }}/cancel" method="POST" onsubmit="return confirm('Batalkan pengajuan perubahan data SK & Arah Bahasa ini?')">
+                                @csrf
+                                <button type="submit" class="px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer">
+                                    Batalkan Pengajuan
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div class="bg-white/90 border border-amber-200 rounded-xl p-3.5 space-y-1">
+                                <p class="text-[10px] font-bold uppercase text-slate-400">Data Saat Ini</p>
+                                <p><strong>No. SK:</strong> <span class="font-mono">{{ $pendingChangeRequest->old_no_sk_kemenkum ?: '-' }}</span></p>
+                                <p><strong>Tgl SK:</strong> {{ $pendingChangeRequest->old_tgl_sk ?: '-' }}</p>
+                                <p><strong>Arah Bahasa:</strong> {{ $pendingChangeRequest->old_language_services ?: '-' }}</p>
+                            </div>
+                            <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 space-y-1">
+                                <p class="text-[10px] font-bold uppercase text-emerald-700">Perubahan yang Diajukan</p>
+                                <p><strong>No. SK Baru:</strong> <span class="font-mono font-bold text-emerald-900">{{ $pendingChangeRequest->requested_no_sk_kemenkum ?: '-' }}</span></p>
+                                <p><strong>Tgl SK Baru:</strong> <span class="font-bold text-emerald-900">{{ $pendingChangeRequest->requested_tgl_sk ?: '-' }}</span></p>
+                                <p><strong>Arah Bahasa Baru:</strong> <span class="font-bold text-emerald-900">{{ $pendingChangeRequest->requested_language_services ?: '-' }}</span></p>
+                                @if($pendingChangeRequest->sk_document_path)
+                                    <div class="pt-1.5">
+                                        <a href="{{ $pendingChangeRequest->sk_document_path }}" target="_blank" class="inline-flex items-center gap-1.5 text-blue-700 hover:underline font-bold">
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                            <span>Lihat Dokumen SK Terlampir</span>
+                                        </a>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @else
+                    <!-- Form Pengajuan Perubahan Data SK & Arah Bahasa -->
+                    <form action="/admin/profile/sk-change-request" method="POST" enctype="multipart/form-data" class="space-y-4">
+                        @csrf
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="requested_no_sk_kemenkum" class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                                    Nomor SK Menteri Hukum RI Terbaru <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    id="requested_no_sk_kemenkum"
+                                    name="requested_no_sk_kemenkum"
+                                    value="{{ $defaultReqNoSk }}"
+                                    required
+                                    placeholder="Contoh: AHU-14.AH.03.07 TAHUN 2026"
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold font-mono outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition"
+                                />
+                            </div>
+
+                            <div>
+                                <label for="requested_tgl_sk" class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                                    Tanggal SK Menteri Hukum RI Terbaru <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    id="requested_tgl_sk"
+                                    name="requested_tgl_sk"
+                                    value="{{ $defaultReqTglSk }}"
+                                    required
+                                    placeholder="Contoh: 3 November 2026"
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                                    Pilih Arah Bahasa Sesuai SK Terbaru (Master Data Baku) <span class="text-rose-500">*</span>
+                                </label>
+                                <span id="req-lang-count" class="text-[11px] font-bold text-emerald-700">{{ count($reqOldLangs) }} arah bahasa dipilih</span>
+                            </div>
+
+                            <div class="relative max-w-xs">
+                                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input
+                                    type="text"
+                                    oninput="filterReqLangOptions(this.value)"
+                                    placeholder="Filter arah bahasa..."
+                                    class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-amber-500"
+                                />
+                            </div>
+
+                            <div id="req-lang-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-52 overflow-y-auto p-3 border border-slate-200 rounded-xl bg-slate-50/70">
+                                @foreach($profileLangOptions as $dir)
+                                    @php $isReqChecked = in_array($dir->name, $reqOldLangs, true); @endphp
+                                    <label
+                                        data-lang-label="{{ strtolower($dir->name) }}"
+                                        class="req-lang-item flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none {{ $isReqChecked ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-700 hover:border-amber-300' }}"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            name="requested_language_services[]"
+                                            value="{{ $dir->name }}"
+                                            onchange="updateReqLangSummary()"
+                                            {{ $isReqChecked ? 'checked' : '' }}
+                                            class="w-4 h-4 rounded accent-emerald-600 cursor-pointer flex-shrink-0"
+                                        />
+                                        <span class="text-xs font-semibold leading-tight">{{ $dir->name }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
+                            <label for="req_sk_document" class="block text-xs font-extrabold text-rose-900 uppercase tracking-wider">
+                                Unggah Dokumen SK Kemenkum RI Terbaru (PDF / JPG / PNG, Maks 5MB) <span class="text-rose-600">* WAJIB</span>
+                            </label>
+                            <input
+                                type="file"
+                                id="req_sk_document"
+                                name="sk_document"
+                                required
+                                accept=".pdf,image/jpeg,image/png,image/jpg,image/webp"
+                                class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-rose-600 file:text-white hover:file:bg-rose-700 border border-rose-200 rounded-xl bg-white p-1.5 cursor-pointer"
+                            />
+                            <p class="text-[11px] text-rose-800 leading-relaxed">
+                                Wajib melampirkan salinan <strong>SK Menteri Hukum RI terbaru</strong> sebagai dasar verifikasi Admin IPPTI apabila Anda mengajukan perubahan Nomor SK maupun perubahan/penambahan Arah Bahasa.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label for="req_notes" class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                                Catatan / Alasan Perubahan (Opsional)
+                            </label>
+                            <textarea
+                                id="req_notes"
+                                name="notes"
+                                rows="2"
+                                placeholder="Contoh: Penambahan SK arah bahasa Indonesia - Inggris Tahun 2026 / Perbaikan nomor SK sesuai SK resmi."
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 text-xs font-medium outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition"
+                            >{{ old('notes') }}</textarea>
+                        </div>
+
+                        <div class="flex justify-end pt-2 border-t border-slate-100">
+                            <button
+                                type="submit"
+                                class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-5 py-2.5 rounded-xl font-extrabold text-xs shadow-sm transition cursor-pointer"
+                            >
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                                <span>Kirim Pengajuan Persetujuan ke Admin IPPTI</span>
+                            </button>
+                        </div>
+                    </form>
+                @endif
+
+                @if(isset($recentChangeRequests) && $recentChangeRequests->where('status', '!=', 'pending')->isNotEmpty())
+                    <div class="pt-4 border-t border-slate-100 space-y-2.5">
+                        <p class="text-xs font-extrabold text-slate-600 uppercase tracking-wider">Riwayat Pengajuan Perubahan SK</p>
+                        <div class="space-y-2">
+                            @foreach($recentChangeRequests->where('status', '!=', 'pending') as $hist)
+                                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                    <div class="space-y-0.5">
+                                        <p class="font-bold text-slate-800">
+                                            {{ $hist->requested_language_services ?: '-' }}
+                                            <span class="font-mono text-[11px] text-slate-500">({{ $hist->requested_no_sk_kemenkum ?: '-' }})</span>
+                                        </p>
+                                        <p class="text-[11px] text-slate-500">
+                                            Diajukan {{ $hist->created_at->format('d/m/Y H:i') }}
+                                            @if($hist->admin_notes)
+                                                &bull; <strong>Catatan Admin:</strong> {{ $hist->admin_notes }}
+                                            @endif
+                                        </p>
+                                    </div>
+                                    @if($hist->status === 'approved')
+                                        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px] uppercase self-start sm:self-auto">Disetujui</span>
+                                    @elseif($hist->status === 'rejected')
+                                        <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-extrabold text-[10px] uppercase self-start sm:self-auto">Ditolak</span>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 font-extrabold text-[10px] uppercase self-start sm:self-auto">Dibatalkan</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
 
     <!-- ========================================== -->
     <!-- KEAMANAN LOGIN & AUTENTIKASI 2 FAKTOR (2FA) -->
@@ -890,6 +1161,29 @@
     function closeRecoveryCodesModal() {
         const modal = document.getElementById('modal-2fa-recovery-codes');
         if (modal) modal.classList.add('hidden');
+    }
+
+    function filterReqLangOptions(keyword) {
+        const q = (keyword || '').trim().toLowerCase();
+        document.querySelectorAll('#req-lang-grid .req-lang-item').forEach(el => {
+            const lbl = el.getAttribute('data-lang-label') || '';
+            el.style.display = (!q || lbl.includes(q)) ? '' : 'none';
+        });
+    }
+
+    function updateReqLangSummary() {
+        const checked = [];
+        document.querySelectorAll('#req-lang-grid .req-lang-item').forEach(el => {
+            const cb = el.querySelector('input[type="checkbox"]');
+            if (cb && cb.checked) {
+                checked.push(cb.value);
+                el.className = 'req-lang-item flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none border-emerald-500 bg-emerald-50 text-emerald-900';
+            } else {
+                el.className = 'req-lang-item flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none border-slate-200 bg-white text-slate-700 hover:border-amber-300';
+            }
+        });
+        const countEl = document.getElementById('req-lang-count');
+        if (countEl) countEl.innerText = checked.length + ' arah bahasa dipilih';
     }
 
     function filterProfileLangOptions(keyword) {

@@ -79,9 +79,26 @@ class DocumentController extends Controller
             ])->withInput();
         }
 
-        // Auto-create missing master data
+        // Enforce strict SK language direction restriction for Sworn Translators
+        $finalLangPair = trim($request->language_pair);
+        if ($user->role === 'TRANSLATOR') {
+            $allowedPairs = $user->allowedLanguagePairs();
+            if (empty($allowedPairs)) {
+                return back()->withErrors([
+                    'language_pair' => 'Profil Anda belum memiliki arah bahasa SK Kemenkum RI yang terdaftar. Silakan ajukan penambahan arah bahasa melalui menu Profil dengan mengunggah SK Kemenkum RI Anda.'
+                ])->withInput();
+            }
+            $matchedPair = $user->matchAllowedLanguagePair($finalLangPair);
+            if ($matchedPair === null) {
+                return back()->withErrors([
+                    'language_pair' => 'Pasangan bahasa "' . $finalLangPair . '" tidak sesuai dengan arah bahasa SK Kemenkum RI Anda. Anda hanya diizinkan memilih: ' . implode(', ', $allowedPairs) . '.'
+                ])->withInput();
+            }
+            $finalLangPair = $matchedPair;
+        }
+
+        // Auto-create missing document type master data (do NOT auto-create language directions from translator input)
         \App\Models\DocumentType::firstOrCreate(['name' => trim($request->document_type)]);
-        \App\Models\LanguageDirection::firstOrCreate(['name' => trim($request->language_pair)]);
 
         $documentId = $this->generateDocumentId();
 
@@ -90,7 +107,7 @@ class DocumentController extends Controller
             "registration_number" => $regNumber,
             "document_date" => $request->document_date,
             "document_type" => trim($request->document_type),
-            "language_pair" => trim($request->language_pair),
+            "language_pair" => $finalLangPair,
             "client_name" => trim($request->client_name),
             "status" => "Selesai",
             "is_qr_generated" => true,
@@ -173,9 +190,26 @@ class DocumentController extends Controller
             return back()->withErrors(['registration_number' => 'Nomor registrasi sudah terdaftar untuk akun Penerjemah Anda. Silakan ubah secara manual.'])->withInput();
         }
 
-        // Auto-create missing master data
+        // Enforce strict SK language direction restriction for Sworn Translators
+        $finalLangPair = trim($request->language_pair);
+        if ($user->role === 'TRANSLATOR') {
+            $allowedPairs = $user->allowedLanguagePairs();
+            if (empty($allowedPairs)) {
+                return back()->withErrors([
+                    'language_pair' => 'Profil Anda belum memiliki arah bahasa SK Kemenkum RI yang terdaftar. Silakan ajukan perubahan arah bahasa di menu Profil.'
+                ])->withInput();
+            }
+            $matchedPair = $user->matchAllowedLanguagePair($finalLangPair);
+            if ($matchedPair === null) {
+                return back()->withErrors([
+                    'language_pair' => 'Pasangan bahasa "' . $finalLangPair . '" tidak sesuai dengan arah bahasa SK Kemenkum RI Anda. Anda hanya diizinkan memilih: ' . implode(', ', $allowedPairs) . '.'
+                ])->withInput();
+            }
+            $finalLangPair = $matchedPair;
+        }
+
+        // Auto-create missing document type master data (do NOT auto-create language directions from translator input)
         \App\Models\DocumentType::firstOrCreate(['name' => trim($request->document_type)]);
-        \App\Models\LanguageDirection::firstOrCreate(['name' => trim($request->language_pair)]);
 
         $before = $document->toArray();
 
@@ -183,7 +217,7 @@ class DocumentController extends Controller
             "registration_number" => $regNumber,
             "document_date" => $request->document_date,
             "document_type" => trim($request->document_type),
-            "language_pair" => trim($request->language_pair),
+            "language_pair" => $finalLangPair,
             "client_name" => trim($request->client_name),
         ]);
 
@@ -407,6 +441,17 @@ class DocumentController extends Controller
                 }
                 if (empty($langPair)) {
                     throw new \Exception("Baris {$rowNum}: Arah / Pasangan Bahasa wajib diisi.");
+                }
+                if ($user->role === 'TRANSLATOR') {
+                    $allowedPairs = $user->allowedLanguagePairs();
+                    if (empty($allowedPairs)) {
+                        throw new \Exception("Baris {$rowNum}: Profil Anda belum memiliki arah bahasa SK Kemenkum RI terdaftar. Ajukan penambahan arah bahasa melalui menu Profil.");
+                    }
+                    $matchedPair = $user->matchAllowedLanguagePair($langPair);
+                    if ($matchedPair === null) {
+                        throw new \Exception("Baris {$rowNum}: Pasangan bahasa '{$langPair}' tidak sesuai dengan arah bahasa SK Kemenkum RI Anda (diizinkan: " . implode(', ', $allowedPairs) . ").");
+                    }
+                    $langPair = $matchedPair;
                 }
                 // Check if registration number already exists for this translator (REV-08 rule)
                 $existsSameTranslator = Document::where('registration_number', $regNum)

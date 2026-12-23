@@ -51,8 +51,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin', [AdminController::class, 'dashboard']);
     Route::get('/admin/profile', [AdminController::class, 'profile']);
     Route::post('/admin/profile', [AuthController::class, 'updateProfile']);
+    Route::post('/admin/profile/sk-change-request', [AuthController::class, 'submitSkChangeRequest']);
+    Route::post('/admin/profile/sk-change-request/{id}/cancel', [AuthController::class, 'cancelSkChangeRequest']);
     Route::post('/admin/profile/2fa', [AuthController::class, 'updateTwoFactorSettings']);
     Route::post('/admin/profile/2fa/recovery-codes', [AuthController::class, 'regenerateTwoFactorRecoveryCodes']);
+
+    // Admin Approval for Translator SK & Language Direction Change Requests
+    Route::post('/admin/sk-change-requests/{id}/approve', [AdminController::class, 'approveSkChangeRequest']);
+    Route::post('/admin/sk-change-requests/{id}/reject', [AdminController::class, 'rejectSkChangeRequest']);
 
     // Document Management
     Route::get('/admin/documents/new', [AdminController::class, 'createDocument']);

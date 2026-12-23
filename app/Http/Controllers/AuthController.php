@@ -640,19 +640,20 @@ class AuthController extends Controller
             'sk_document' => 'nullable|file|mimes:pdf,jpeg,png,jpg,webp|max:5120',
         ];
 
-        // Allow unverified translator applicants or admins to edit name and language_services (strictly from Master Data)
-        if ($user->role !== 'TRANSLATOR' || !$user->isVerifiedTranslator()) {
+        // Only Admin / SuperAdmin can directly edit name & language_services on their own profile;
+        // Translators MUST submit an SK Change Request for Admin approval to change SK number, SK date, or language directions.
+        if ($user->role !== 'TRANSLATOR') {
             $rules['name'] = 'required|string|max:255';
-            $rules['language_services'] = ($user->role === 'TRANSLATOR') ? 'required|array|min:1' : 'nullable|array';
+            $rules['language_services'] = 'nullable|array';
             $rules['language_services.*'] = 'required|string|exists:language_directions,name';
+        } elseif (!$user->isVerifiedTranslator()) {
+            $rules['name'] = 'required|string|max:255';
         }
 
         $request->validate($rules, [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.unique' => 'Alamat email ini sudah terdaftar.',
-            'language_services.required' => 'Pilih minimal 1 Layanan Pasangan Bahasa sesuai SK dari daftar baku.',
-            'language_services.min' => 'Pilih minimal 1 Layanan Pasangan Bahasa sesuai SK dari daftar baku.',
             'language_services.*.exists' => 'Pilihan arah bahasa tidak sesuai dengan Master Data Arah Bahasa resmi IPPTI.',
             'profile_picture.image' => 'Berkas harus berupa gambar.',
             'profile_picture.mimes' => 'Format gambar harus jpeg, png, jpg, atau webp.',
@@ -683,26 +684,28 @@ class AuthController extends Controller
             error_log($alertContent);
         }
 
-        $noSkKemenkum = $request->no_sk_kemenkum ? trim($request->no_sk_kemenkum) : null;
-        $tglSk = $request->tgl_sk ? trim($request->tgl_sk) : null;
-        $skLengkap = $request->filled('sk_lengkap')
-            ? trim($request->sk_lengkap)
-            : ($noSkKemenkum ? trim($noSkKemenkum . ($tglSk ? ' tanggal ' . $tglSk : '')) : $user->sk_lengkap);
-
         $updateData = [
             'email' => trim($request->email),
             'whatsapp' => $request->whatsapp ? trim($request->whatsapp) : null,
             'nik' => $request->has('nik') ? ($request->nik ? trim($request->nik) : null) : $user->nik,
             'address' => $request->has('address') ? ($request->address ? trim($request->address) : null) : $user->address,
             'city' => $request->has('city') ? ($request->city ? trim($request->city) : null) : $user->city,
-            'no_sk_kemenkum' => $noSkKemenkum,
-            'tgl_sk' => $tglSk,
-            'sk_lengkap' => $skLengkap,
             'bio' => $request->bio,
         ];
 
-        // Prevent verified translator from editing their own name or language services (REV-11), but allow unverified applicant to revise
-        if ($user->role !== 'TRANSLATOR' || !$user->isVerifiedTranslator()) {
+        // Only Admin / SuperAdmin can directly change SK & language_services on profile.
+        // Translators cannot directly modify no_sk_kemenkum, tgl_sk, sk_lengkap, or language_services (must go through Admin approval).
+        if ($user->role !== 'TRANSLATOR') {
+            $noSkKemenkum = $request->no_sk_kemenkum ? trim($request->no_sk_kemenkum) : null;
+            $tglSk = $request->tgl_sk ? trim($request->tgl_sk) : null;
+            $skLengkap = $request->filled('sk_lengkap')
+                ? trim($request->sk_lengkap)
+                : ($noSkKemenkum ? trim($noSkKemenkum . ($tglSk ? ' tanggal ' . $tglSk : '')) : $user->sk_lengkap);
+
+            $updateData['no_sk_kemenkum'] = $noSkKemenkum;
+            $updateData['tgl_sk'] = $tglSk;
+            $updateData['sk_lengkap'] = $skLengkap;
+
             if ($request->filled('name')) {
                 $updateData['name'] = trim($request->name);
             }
@@ -710,11 +713,13 @@ class AuthController extends Controller
                 $selectedLangs = \App\Models\LanguageDirection::filterValidMasterSelection($request->input('language_services', []));
                 $updateData['language_services'] = !empty($selectedLangs) ? implode(', ', $selectedLangs) : null;
             }
-        }
-
-        // If previously rejected, updating profile resubmits for verification
-        if ($user->role === 'TRANSLATOR' && $user->verification_status === 'rejected') {
-            $updateData['verification_status'] = 'pending';
+        } elseif (!$user->isVerifiedTranslator()) {
+            if ($request->filled('name')) {
+                $updateData['name'] = trim($request->name);
+            }
+            if ($user->verification_status === 'rejected') {
+                $updateData['verification_status'] = 'pending';
+            }
         }
 
         if ($request->hasFile('profile_picture')) {
@@ -724,7 +729,7 @@ class AuthController extends Controller
             }
         }
 
-        if ($request->hasFile('sk_document')) {
+        if ($user->role !== 'TRANSLATOR' && $request->hasFile('sk_document')) {
             $savedSk = $this->storeUploadedFile($request->file('sk_document'), 'sk-doc-' . $user->id . '-' . time());
             if ($savedSk) {
                 $updateData['sk_document_path'] = $savedSk;
@@ -733,13 +738,151 @@ class AuthController extends Controller
 
         $before = $user->toArray();
         $user->update($updateData);
-        
+
         $updatedUser = User::find($user->id);
         $after = $updatedUser->toArray();
 
         \App\Models\AuditLog::log('UPDATE_PROFILE', User::class, $user->id, $before, $after);
 
         return back()->with('success', 'Profil Anda berhasil diperbarui!');
+    }
+
+    /**
+     * Translator submits a request to change SK Kemenkum RI number, SK date, and/or language directions.
+     * Mandatory upload of latest SK Kemenkum RI document whenever SK number or language directions change.
+     * Requires Admin/SuperAdmin approval before changes take effect.
+     */
+    public function submitSkChangeRequest(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect('/login');
+        }
+
+        if (!\Illuminate\Support\Facades\Schema::hasTable('profile_change_requests')) {
+            return redirect('/admin/profile#pengajuan-perubahan-sk')->withErrors([
+                'sk_change' => 'Tabel pengajuan perubahan data belum tersedia. Hubungi Administrator IPPTI.',
+            ]);
+        }
+
+        // Prevent duplicate pending requests from the same translator
+        $existingPending = \App\Models\ProfileChangeRequest::where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->first();
+        if ($existingPending) {
+            return redirect('/admin/profile#pengajuan-perubahan-sk')->withErrors([
+                'sk_change' => 'Anda masih memiliki pengajuan perubahan data SK / arah bahasa yang menunggu persetujuan Admin. Batalkan pengajuan sebelumnya terlebih dahulu jika ingin mengirim ulang.',
+            ]);
+        }
+
+        $request->validate([
+            'requested_no_sk_kemenkum' => 'required|string|max:255',
+            'requested_tgl_sk' => 'required|string|max:255',
+            'requested_language_services' => 'required|array|min:1',
+            'requested_language_services.*' => 'required|string|exists:language_directions,name',
+            'notes' => 'nullable|string|max:1000',
+            'sk_document' => 'nullable|file|mimes:pdf,jpeg,png,jpg,webp|max:5120',
+        ], [
+            'requested_no_sk_kemenkum.required' => 'Nomor SK Menteri Hukum RI wajib diisi.',
+            'requested_tgl_sk.required' => 'Tanggal SK Menteri Hukum RI wajib diisi.',
+            'requested_language_services.required' => 'Pilih minimal 1 arah bahasa resmi dari Master Data.',
+            'requested_language_services.min' => 'Pilih minimal 1 arah bahasa resmi dari Master Data.',
+            'requested_language_services.*.exists' => 'Pilihan arah bahasa tidak sesuai dengan Master Data Arah Bahasa resmi IPPTI.',
+            'sk_document.mimes' => 'Dokumen SK Kemenkum RI harus berformat PDF, JPG, PNG, atau WEBP.',
+            'sk_document.max' => 'Ukuran file SK Kemenkum RI maksimal 5MB.',
+        ]);
+
+        $oldNoSk = trim((string)($user->effective_no_sk !== $user->sk_number ? $user->effective_no_sk : ($user->no_sk_kemenkum ?? '')));
+        $oldTglSk = trim((string)$user->effective_tgl_sk);
+        $oldLangsArr = $user->allowedLanguagePairs();
+        $oldLangsStr = !empty($oldLangsArr) ? implode(', ', $oldLangsArr) : trim((string)$user->language_services);
+
+        $newNoSk = trim((string)$request->requested_no_sk_kemenkum);
+        $newTglSk = trim((string)$request->requested_tgl_sk);
+        $newLangsArr = \App\Models\LanguageDirection::filterValidMasterSelection($request->input('requested_language_services', []));
+        $newLangsStr = implode(', ', $newLangsArr);
+
+        $noSkChanged = strcasecmp($oldNoSk, $newNoSk) !== 0;
+        $tglSkChanged = strcasecmp($oldTglSk, $newTglSk) !== 0;
+        $sortedOld = $oldLangsArr;
+        $sortedNew = $newLangsArr;
+        sort($sortedOld);
+        sort($sortedNew);
+        $langChanged = ($sortedOld !== $sortedNew);
+
+        if (!$noSkChanged && !$tglSkChanged && !$langChanged && !$request->hasFile('sk_document')) {
+            return redirect('/admin/profile#pengajuan-perubahan-sk')->withErrors([
+                'sk_change' => 'Tidak ada perubahan Nomor SK, Tanggal SK, maupun Arah Bahasa yang diajukan.',
+            ])->withInput();
+        }
+
+        // WAJIB upload dokumen SK Kemenkum RI terbaru jika ada perubahan Nomor SK atau perubahan Arah Bahasa
+        if (($noSkChanged || $langChanged) && !$request->hasFile('sk_document')) {
+            return redirect('/admin/profile#pengajuan-perubahan-sk')->withErrors([
+                'sk_document' => 'Wajib mengunggah file dokumen SK Kemenkum RI terbaru (PDF/JPG/PNG) apabila mengajukan perubahan Nomor SK atau perubahan Arah Bahasa.',
+            ])->withInput();
+        }
+
+        $skDocPath = $user->sk_document_path;
+        if ($request->hasFile('sk_document')) {
+            $savedSk = $this->storeUploadedFile($request->file('sk_document'), 'sk-req-' . $user->id . '-' . time());
+            if (!$savedSk) {
+                return redirect('/admin/profile#pengajuan-perubahan-sk')->withErrors([
+                    'sk_document' => 'Gagal menyimpan file SK Kemenkum RI. Silakan coba kembali.',
+                ])->withInput();
+            }
+            $skDocPath = $savedSk;
+        }
+
+        $changeReq = \App\Models\ProfileChangeRequest::create([
+            'user_id' => $user->id,
+            'old_no_sk_kemenkum' => $oldNoSk ?: null,
+            'old_tgl_sk' => $oldTglSk ?: null,
+            'old_language_services' => $oldLangsStr ?: null,
+            'requested_no_sk_kemenkum' => $newNoSk,
+            'requested_tgl_sk' => $newTglSk,
+            'requested_language_services' => $newLangsStr,
+            'sk_document_path' => $skDocPath,
+            'notes' => $request->filled('notes') ? trim((string)$request->notes) : null,
+            'status' => 'pending',
+        ]);
+
+        \App\Models\AuditLog::log('SUBMIT_SK_CHANGE_REQUEST', \App\Models\ProfileChangeRequest::class, $changeReq->id, [
+            'no_sk_kemenkum' => $oldNoSk,
+            'tgl_sk' => $oldTglSk,
+            'language_services' => $oldLangsStr,
+        ], [
+            'no_sk_kemenkum' => $newNoSk,
+            'tgl_sk' => $newTglSk,
+            'language_services' => $newLangsStr,
+            'sk_document_path' => $skDocPath,
+        ]);
+
+        return redirect('/admin/profile#pengajuan-perubahan-sk')->with(
+            'success',
+            'Pengajuan perubahan data SK Kemenkum RI & Arah Bahasa berhasil dikirim! Pengurus Admin IPPTI akan meninjau dokumen SK Anda dan memberikan persetujuan.'
+        );
+    }
+
+    public function cancelSkChangeRequest($id)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect('/login');
+        }
+
+        $req = \App\Models\ProfileChangeRequest::where('id', $id)
+            ->where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->first();
+
+        if ($req) {
+            $req->update(['status' => 'cancelled']);
+            \App\Models\AuditLog::log('CANCEL_SK_CHANGE_REQUEST', \App\Models\ProfileChangeRequest::class, $req->id, null, ['status' => 'cancelled']);
+            return redirect('/admin/profile#pengajuan-perubahan-sk')->with('success', 'Pengajuan perubahan data SK & Arah Bahasa telah dibatalkan.');
+        }
+
+        return redirect('/admin/profile#pengajuan-perubahan-sk');
     }
 
     public function forgotPasswordView()

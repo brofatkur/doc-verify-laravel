@@ -102,23 +102,42 @@
                     </datalist>
                 </div>
 
+                @php
+                    $userAllowedLangs = isset($allowedLanguagePairs) ? $allowedLanguagePairs : (Auth::user() ? Auth::user()->allowedLanguagePairs() : []);
+                    $currentDocLang = old('language_pair', $document->language_pair);
+                    $matchedCurrentLang = Auth::user() ? Auth::user()->matchAllowedLanguagePair($currentDocLang) : $currentDocLang;
+                    $selectedEditLang = $matchedCurrentLang ?: (count($userAllowedLangs) === 1 ? $userAllowedLangs[0] : '');
+                @endphp
                 <div class="space-y-2 md:col-span-2">
-                    <label for="language_pair" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Pasangan Bahasa</label>
-                    <input
-                        type="text"
-                        id="language_pair"
-                        name="language_pair"
-                        list="language-directions"
-                        value="{{ old('language_pair', $document->language_pair) }}"
-                        required
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-medium text-slate-800 placeholder-slate-400"
-                        placeholder="Pilih atau ketik pasangan bahasa baru"
-                    />
-                    <datalist id="language-directions">
-                        @foreach($languageDirections as $dir)
-                            <option value="{{ $dir->name }}">
-                        @endforeach
-                    </datalist>
+                    <label for="language_pair" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        Pasangan Bahasa <span class="text-emerald-600 normal-case font-bold">(Terkunci Sesuai SK Kemenkum RI Anda)</span>
+                    </label>
+                    @if(!empty($userAllowedLangs))
+                        <select
+                            id="language_pair"
+                            name="language_pair"
+                            required
+                            class="w-full px-4 py-3 border border-emerald-300 bg-emerald-50/30 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-sm font-bold text-slate-800 cursor-pointer"
+                        >
+                            @if(count($userAllowedLangs) > 1)
+                                <option value="">-- Pilih Pasangan Bahasa Sesuai SK Anda --</option>
+                            @endif
+                            @foreach($userAllowedLangs as $allowedDir)
+                                <option value="{{ $allowedDir }}" {{ $selectedEditLang === $allowedDir ? 'selected' : '' }}>
+                                    {{ $allowedDir }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0"></i>
+                            <span>Terkunci sesuai arah bahasa SK Anda (<strong>{{ implode(', ', $userAllowedLangs) }}</strong>).</span>
+                        </p>
+                    @else
+                        <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-2">
+                            <p class="font-extrabold">Arah Bahasa SK Belum Terdaftar di Profil Anda</p>
+                            <p>Silakan ajukan penambahan arah bahasa dengan mengunggah SK Kemenkum RI melalui menu <a href="/admin/profile#pengajuan-perubahan-sk" class="underline font-bold">Profil &amp; Layanan</a>.</p>
+                        </div>
+                    @endif
                 </div>
             </div>
 

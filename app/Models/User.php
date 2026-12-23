@@ -894,6 +894,47 @@ class User extends Authenticatable
     }
 
     /**
+     * Relasi ke Pengajuan Perubahan Data SK & Arah Bahasa
+     */
+    public function profileChangeRequests()
+    {
+        return $this->hasMany(ProfileChangeRequest::class, 'user_id');
+    }
+
+    /**
+     * Kembalikan daftar baku arah bahasa resmi sesuai SK yang tercatat pada profil penerjemah.
+     *
+     * @return array<int, string>
+     */
+    public function allowedLanguagePairs(): array
+    {
+        return LanguageDirection::matchFromString($this->language_services);
+    }
+
+    /**
+     * Cocokkan input pasangan bahasa dengan daftar arah bahasa resmi SK penerjemah.
+     * Mengembalikan label baku resmi jika diizinkan, atau null jika tidak diizinkan.
+     */
+    public function matchAllowedLanguagePair(?string $input): ?string
+    {
+        $raw = trim((string) $input);
+        if ($raw === '') {
+            return null;
+        }
+        $allowed = $this->allowedLanguagePairs();
+        if (empty($allowed)) {
+            return null;
+        }
+        $inputKey = LanguageDirection::canonicalKey($raw);
+        foreach ($allowed as $official) {
+            if (LanguageDirection::canonicalKey($official) === $inputKey) {
+                return $official;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Generate the next sequential, unique numeric-only IPPTI member number
      * following the existing YYNNN pattern (e.g. 25001..26165 -> 26166).
      * Automatically skips non-numeric values (e.g. REG-...) and outlier numbers.

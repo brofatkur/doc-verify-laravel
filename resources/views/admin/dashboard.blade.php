@@ -22,6 +22,251 @@
             </div>
         </div>
 
+        @if(isset($pendingSkChangeRequests) && $pendingSkChangeRequests->isNotEmpty())
+            <!-- ========================================================== -->
+            <!-- NOTIFIKASI & PERSETUJUAN PERUBAHAN DATA SK / ARAH BAHASA   -->
+            <!-- ========================================================== -->
+            <div class="bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-5 space-y-4 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="p-2.5 bg-indigo-600 text-white rounded-xl flex-shrink-0 shadow-xs">
+                            <i data-lucide="file-badge" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-200 text-indigo-900">
+                                    {{ $pendingSkChangeRequests->count() }} Pengajuan Pending
+                                </span>
+                            </div>
+                            <h3 class="font-extrabold text-base text-indigo-950 mt-0.5">
+                                Pengajuan Perubahan Data SK Kemenkum RI &amp; Arah Bahasa Menunggu Persetujuan Admin
+                            </h3>
+                            <p class="text-xs text-indigo-900 font-medium">
+                                Periksa salinan dokumen SK Kemenkum RI terbaru yang diunggah penerjemah sebelum menyetujui atau menolak perubahan data.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    @foreach($pendingSkChangeRequests as $req)
+                        @php
+                            $reqPayload = [
+                                'id' => $req->id,
+                                'name' => $req->user ? $req->user->name : '-',
+                                'sk_number' => $req->user ? $req->user->sk_number : '-',
+                                'old_no_sk' => $req->old_no_sk_kemenkum ?: '-',
+                                'old_tgl_sk' => $req->old_tgl_sk ?: '-',
+                                'old_langs' => $req->old_language_services ?: '-',
+                                'req_no_sk' => $req->requested_no_sk_kemenkum ?: '',
+                                'req_tgl_sk' => $req->requested_tgl_sk ?: '',
+                                'req_langs' => $req->requested_language_services ?: '',
+                                'sk_doc' => $req->sk_document_path ?: '',
+                                'notes' => $req->notes ?: '',
+                            ];
+                        @endphp
+                        <div class="bg-white border border-indigo-200 rounded-xl p-4 space-y-3 shadow-2xs">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
+                                <div>
+                                    <p class="font-extrabold text-sm text-slate-900">
+                                        {{ $req->user ? $req->user->name : 'Penerjemah' }}
+                                        <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">No. Anggota: {{ $req->user ? $req->user->sk_number : '-' }}</span>
+                                    </p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">
+                                        {{ $req->user ? $req->user->email : '' }} &bull; Diajukan {{ $req->created_at->format('d/m/Y H:i') }} WIB
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if($req->sk_document_path)
+                                        <a
+                                            href="{{ $req->sk_document_path }}"
+                                            target="_blank"
+                                            class="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold transition"
+                                        >
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                            <span>Lihat SK Terbaru</span>
+                                        </a>
+                                    @endif
+                                    <button
+                                        type="button"
+                                        data-payload="{{ json_encode($reqPayload) }}"
+                                        onclick="openApproveSkModal(JSON.parse(this.dataset.payload))"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold shadow-xs transition cursor-pointer"
+                                    >
+                                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                        <span>Tinjau &amp; Setujui</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-payload="{{ json_encode($reqPayload) }}"
+                                        onclick="openRejectSkModal(JSON.parse(this.dataset.payload))"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                    >
+                                        <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+                                        <span>Tolak</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-3 space-y-1">
+                                    <p class="text-[10px] font-bold uppercase text-slate-400">Data Terdaftar Saat Ini</p>
+                                    <p><strong>No. SK:</strong> <span class="font-mono text-slate-700">{{ $req->old_no_sk_kemenkum ?: '-' }}</span></p>
+                                    <p><strong>Tgl SK:</strong> {{ $req->old_tgl_sk ?: '-' }}</p>
+                                    <p><strong>Arah Bahasa:</strong> {{ $req->old_language_services ?: '-' }}</p>
+                                </div>
+                                <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg p-3 space-y-1">
+                                    <p class="text-[10px] font-bold uppercase text-emerald-700">Perubahan yang Diajukan</p>
+                                    <p><strong>No. SK Baru:</strong> <span class="font-mono font-bold text-emerald-950">{{ $req->requested_no_sk_kemenkum ?: '-' }}</span></p>
+                                    <p><strong>Tgl SK Baru:</strong> <span class="font-bold text-emerald-950">{{ $req->requested_tgl_sk ?: '-' }}</span></p>
+                                    <p><strong>Arah Bahasa Baru:</strong> <span class="font-bold text-emerald-950">{{ $req->requested_language_services ?: '-' }}</span></p>
+                                </div>
+                            </div>
+                            @if($req->notes)
+                                <p class="text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded-lg border border-slate-100">
+                                    <strong>Catatan Penerjemah:</strong> "{{ $req->notes }}"
+                                </p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Modal Approve SK Change Request -->
+            @php
+                $dashMasterLangs = isset($languageDirections) && count($languageDirections) > 0
+                    ? $languageDirections
+                    : \App\Models\LanguageDirection::orderBy('name', 'asc')->get();
+            @endphp
+            <div id="modal-approve-sk-change" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-emerald-50/60">
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-900">Setujui Perubahan Data SK &amp; Arah Bahasa</h3>
+                            <p id="approve-sk-subtitle" class="text-xs text-slate-600"></p>
+                        </div>
+                        <button type="button" onclick="closeApproveSkModal()" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <form id="form-approve-sk-change" method="POST" class="p-6 space-y-4">
+                        @csrf
+                        <div id="approve-sk-doc-box" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-blue-900">Dokumen SK Kemenkum RI Terbaru Terlampir:</span>
+                            <a id="approve-sk-doc-link" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition">
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                <span>Buka Berkas SK</span>
+                            </a>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="approve-no-sk" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Nomor SK Kemenkum RI (Final)</label>
+                                <input id="approve-no-sk" name="no_sk_kemenkum" type="text" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold font-mono text-slate-900 focus:outline-none focus:border-emerald-500" />
+                            </div>
+                            <div>
+                                <label for="approve-tgl-sk" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Tanggal SK Kemenkum RI (Final)</label>
+                                <input id="approve-tgl-sk" name="tgl_sk" type="text" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-500" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Arah Bahasa Disetujui (Master Data Baku — Admin dapat menyesuaikan)</label>
+                            <div id="approve-lang-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-2.5 border border-slate-200 rounded-xl bg-slate-50">
+                                @foreach($dashMasterLangs as $dir)
+                                    <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 cursor-pointer text-xs font-semibold">
+                                        <input type="checkbox" name="language_services[]" value="{{ $dir->name }}" class="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer flex-shrink-0" />
+                                        <span>{{ $dir->name }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="approve-admin-notes" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Catatan Admin (Opsional)</label>
+                            <input id="approve-admin-notes" name="admin_notes" type="text" placeholder="Contoh: Diverifikasi sesuai salinan SK Kemenkum RI 2026." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500" />
+                        </div>
+
+                        <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                            <button type="button" onclick="closeApproveSkModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm cursor-pointer">Setujui &amp; Terapkan Perubahan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Modal Reject SK Change Request -->
+            <div id="modal-reject-sk-change" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-rose-50/60">
+                        <div>
+                            <h3 class="text-base font-extrabold text-rose-950">Tolak Pengajuan Perubahan SK</h3>
+                            <p id="reject-sk-subtitle" class="text-xs text-rose-700"></p>
+                        </div>
+                        <button type="button" onclick="closeRejectSkModal()" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <form id="form-reject-sk-change" method="POST" class="p-6 space-y-4">
+                        @csrf
+                        <div>
+                            <label for="reject-admin-notes" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Alasan Penolakan <span class="text-rose-500">*</span></label>
+                            <textarea id="reject-admin-notes" name="admin_notes" rows="3" required placeholder="Contoh: Berkas SK tidak terbaca atau arah bahasa yang diajukan tidak tercantum pada SK Kemenkum RI." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-rose-500"></textarea>
+                        </div>
+                        <div class="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="closeRejectSkModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold shadow-sm cursor-pointer">Tolak Pengajuan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <script>
+                function normalizeDashLangKey(s) {
+                    return (s || '').toLowerCase().replace(/[–—]/g, '-').replace(/perancis/g, 'prancis').replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ').trim();
+                }
+                function openApproveSkModal(data) {
+                    document.getElementById('form-approve-sk-change').action = '/admin/sk-change-requests/' + data.id + '/approve';
+                    document.getElementById('approve-sk-subtitle').innerText = data.name + ' (No. Anggota: ' + data.sk_number + ')';
+                    document.getElementById('approve-no-sk').value = data.req_no_sk || '';
+                    document.getElementById('approve-tgl-sk').value = data.req_tgl_sk || '';
+                    document.getElementById('approve-admin-notes').value = '';
+
+                    const docBox = document.getElementById('approve-sk-doc-box');
+                    const docLink = document.getElementById('approve-sk-doc-link');
+                    if (data.sk_doc) {
+                        docLink.href = data.sk_doc;
+                        docBox.classList.remove('hidden');
+                    } else {
+                        docBox.classList.add('hidden');
+                    }
+
+                    const normFull = normalizeDashLangKey(data.req_langs || '');
+                    const parts = (data.req_langs || '').split(/[,;\r\n&]+|\s+dan\s+/i).map(normalizeDashLangKey).filter(Boolean);
+                    document.querySelectorAll('#approve-lang-grid input[type="checkbox"]').forEach(cb => {
+                        const k = normalizeDashLangKey(cb.value);
+                        cb.checked = !!(normFull && (parts.includes(k) || normFull.includes(k)));
+                    });
+
+                    document.getElementById('modal-approve-sk-change').classList.remove('hidden');
+                    if (window.lucide) lucide.createIcons();
+                }
+                function closeApproveSkModal() {
+                    document.getElementById('modal-approve-sk-change').classList.add('hidden');
+                }
+                function openRejectSkModal(data) {
+                    document.getElementById('form-reject-sk-change').action = '/admin/sk-change-requests/' + data.id + '/reject';
+                    document.getElementById('reject-sk-subtitle').innerText = data.name + ' (No. Anggota: ' + data.sk_number + ')';
+                    document.getElementById('reject-admin-notes').value = '';
+                    document.getElementById('modal-reject-sk-change').classList.remove('hidden');
+                    if (window.lucide) lucide.createIcons();
+                }
+                function closeRejectSkModal() {
+                    document.getElementById('modal-reject-sk-change').classList.add('hidden');
+                }
+            </script>
+        @endif
+
         @if($pendingApplicantsCount > 0)
             <div class="bg-amber-50 border-2 border-amber-300 text-amber-950 p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
                 <div class="flex items-start gap-3.5">
