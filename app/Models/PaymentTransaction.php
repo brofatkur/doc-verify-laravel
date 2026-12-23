@@ -99,4 +99,36 @@ class PaymentTransaction extends Model
     {
         return in_array(strtolower((string)$this->status), ['paid', 'success', 'completed', 'settled']);
     }
+
+    /**
+     * Classify transaction category based on transaction_no prefix:
+     * - member_reg : Pendaftaran Anggota Baru (MEMBER-REG-...)
+     * - member_ren : Perpanjangan Keanggotaan Tahunan (MEMBER-REN-...)
+     * - topup      : Top-Up Poin Verifikasi Dokumen (TOPUP-... / lainnya)
+     */
+    public function getTransactionCategoryAttribute(): string
+    {
+        $ref = strtoupper(trim((string)($this->transaction_no ?? '')));
+        if (str_starts_with($ref, 'MEMBER-REG-')) {
+            return 'member_reg';
+        }
+        if (str_starts_with($ref, 'MEMBER-REN-')) {
+            return 'member_ren';
+        }
+        return 'topup';
+    }
+
+    public function getTransactionCategoryLabelAttribute(): string
+    {
+        return match ($this->transaction_category) {
+            'member_reg' => 'Daftar Anggota Baru',
+            'member_ren' => 'Perpanjangan Tahunan',
+            default => 'Top-Up Verifikasi',
+        };
+    }
+
+    public function getIsMembershipAttribute(): bool
+    {
+        return in_array($this->transaction_category, ['member_reg', 'member_ren'], true);
+    }
 }

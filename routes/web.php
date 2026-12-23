@@ -108,7 +108,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/payment/pro-upgrade/create', [PaymentController::class, 'createProUpgradePayment']);
     Route::post('/payment/membership/create', [PaymentController::class, 'createMembershipPayment']);
 
-    // Super Admin Finance & Payout Management
+    // Admin & Super Admin Finance & Payout Management
     Route::get('/admin/finance', [\App\Http\Controllers\FinanceController::class, 'index']);
     Route::post('/admin/finance/sync', [\App\Http\Controllers\FinanceController::class, 'syncLiveXenithData']);
     Route::post('/admin/finance/settings', [\App\Http\Controllers\FinanceController::class, 'updateSettings']);

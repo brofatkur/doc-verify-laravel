@@ -66,7 +66,7 @@
                     <span class="font-medium">Data Dokumen</span>
                 </a>
                 
-                @if(Auth::check() && in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN']))
+                @if(Auth::check() && in_array(strtoupper(trim((string)Auth::user()->role)), ['SUPERADMIN', 'ADMIN']))
                     @php
                         $navPendingUsers = 0;
                         try {
@@ -135,7 +135,7 @@
                     <span class="font-medium">Profil & Layanan</span>
                 </a>
 
-                @if(Auth::check() && in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN']))
+                @if(Auth::check() && in_array(strtoupper(trim((string)Auth::user()->role)), ['SUPERADMIN', 'ADMIN']))
                     <a href="/PANDUAN_ADMIN_DOCVERIFY_IPPTI.pdf" target="_blank" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white mt-3 border border-slate-800">
                         <i data-lucide="file-text" class="w-5 h-5 text-emerald-400"></i>
                         <span class="font-medium text-xs">Panduan Admin (.PDF)</span>
@@ -306,7 +306,7 @@
                     <span>Data Dokumen</span>
                 </a>
 
-                @if(Auth::check() && in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN']))
+                @if(Auth::check() && in_array(strtoupper(trim((string)Auth::user()->role)), ['SUPERADMIN', 'ADMIN']))
                     <div class="pt-2 pb-1 px-3 text-[10px] font-black uppercase text-slate-400 tracking-wider">
                         Menu Pengurus IPPTI
                     </div>
@@ -365,7 +365,7 @@
                     <span>Profil & Layanan</span>
                 </a>
 
-                @if(Auth::check() && in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN']))
+                @if(Auth::check() && in_array(strtoupper(trim((string)Auth::user()->role)), ['SUPERADMIN', 'ADMIN']))
                     <a href="/PANDUAN_ADMIN_DOCVERIFY_IPPTI.pdf" target="_blank" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition text-sm font-semibold text-slate-300 hover:bg-slate-800 border border-slate-800/80 mt-2">
                         <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i>
                         <span>Panduan Admin (.PDF)</span>
@@ -454,14 +454,14 @@
 
         <!-- Mobile Bottom Dock Navigation Bar (Always Visible on Mobile) -->
         <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 pb-safe shadow-2xl">
-            <div class="grid {{ (Auth::check() && in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN'])) ? 'grid-cols-5' : 'grid-cols-4' }} items-center text-center py-2 px-1">
+            <div class="grid {{ (Auth::check() && in_array(strtoupper(trim((string)Auth::user()->role)), ['SUPERADMIN', 'ADMIN'])) ? 'grid-cols-5' : 'grid-cols-4' }} items-center text-center py-2 px-1">
                 <!-- Tab 1: Dokumen -->
                 <a href="/admin" class="flex flex-col items-center gap-1 py-1 px-1 rounded-lg transition {{ request()->is('admin') || request()->is('admin/documents*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-white' }}">
                     <i data-lucide="file-text" class="w-5 h-5"></i>
                     <span class="text-[10px] tracking-tight truncate">Dokumen</span>
                 </a>
 
-                @if(Auth::check() && in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN']))
+                @if(Auth::check() && in_array(strtoupper(trim((string)Auth::user()->role)), ['SUPERADMIN', 'ADMIN']))
                     <!-- Tab 2 Admin: Keuangan -->
                     <a href="/admin/finance" class="flex flex-col items-center gap-1 py-1 px-1 rounded-lg transition {{ request()->is('admin/finance*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-white' }}">
                         <i data-lucide="wallet" class="w-5 h-5"></i>

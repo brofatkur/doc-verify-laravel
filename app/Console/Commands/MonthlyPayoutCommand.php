@@ -42,26 +42,36 @@ class MonthlyPayoutCommand extends Command
 
         $minThreshold = (float)Setting::get('min_payout_threshold', 100000);
 
-        // Calculate available earnings from payin topups minus already disbursed payouts
-        $totalInflow = 0;
+        // Calculate available earnings EXCLUSIVELY from Top-Up Verifikasi Dokumen (excluding MEMBER-REG- and MEMBER-REN-)
+        $topupNetInflow = 0;
         if (\Illuminate\Support\Facades\Schema::hasTable('payment_transactions')) {
-            $totalInflow = (float)\App\Models\PaymentTransaction::whereIn('status', ['paid', 'success', 'completed', 'settled'])->sum('amount');
+            $topupTrxs = \App\Models\PaymentTransaction::whereIn('status', ['paid', 'success', 'completed', 'settled'])
+                ->where('transaction_no', 'not like', 'MEMBER-REG-%')
+                ->where('transaction_no', 'not like', 'MEMBER-REN-%')
+                ->get();
+            $topupNetInflow = (float)$topupTrxs->sum(fn($t) => $t->effective_net);
         }
-        if ($totalInflow <= 0 && \Illuminate\Support\Facades\Schema::hasTable('topup_orders')) {
-            $totalInflow = (float)TopupOrder::where('status', 'success')->sum('amount_idr');
+        if ($topupNetInflow <= 0 && \Illuminate\Support\Facades\Schema::hasTable('topup_orders')) {
+            $topupOrders = TopupOrder::whereIn('status', ['success', 'paid', 'completed', 'settled'])
+                ->where('order_id', 'not like', 'MEMBER-REG-%')
+                ->where('order_id', 'not like', 'MEMBER-REN-%')
+                ->get();
+            $topupNetInflow = (float)$topupOrders->sum(fn($o) => $o->effective_net);
         }
         $totalOutflow = (float)PayoutTransaction::whereIn('status', ['success', 'processing', 'simulated'])->sum('amount');
-        $availableCalculated = max(0, $totalInflow - $totalOutflow);
+        $availableTopupCalculated = max(0, $topupNetInflow - $totalOutflow);
 
-        // Fetch live balances from Xenith Pay API
+        // Fetch live balances from Xenith Pay API and cap disbursement to Top-Up Verifikasi Dokumen pool only
         $balanceData = $xenithService->getBalances();
         $xenithAvailable = (float)($balanceData['available_balance'] ?? 0);
 
-        $amountToDisburse = $xenithAvailable > 0 ? $xenithAvailable : $availableCalculated;
+        $amountToDisburse = $xenithAvailable > 0
+            ? min($xenithAvailable, $availableTopupCalculated)
+            : $availableTopupCalculated;
 
-        $this->line('Total Inflow: Rp ' . number_format($totalInflow, 0, ',', '.'));
+        $this->line('Total Netto Top-Up Verifikasi (Basis Bagi Hasil): Rp ' . number_format($topupNetInflow, 0, ',', '.'));
         $this->line('Total Sudah Dicairkan: Rp ' . number_format($totalOutflow, 0, ',', '.'));
-        $this->line('Saldo Siap Cair: Rp ' . number_format($amountToDisburse, 0, ',', '.'));
+        $this->line('Saldo Top-Up Siap Bagi Hasil: Rp ' . number_format($amountToDisburse, 0, ',', '.'));
 
         if ($amountToDisburse < $minThreshold) {
             $this->warn("Saldo siap cair (Rp " . number_format($amountToDisburse, 0, ',', '.') . ") belum mencapai batas minimal pencairan (Rp " . number_format($minThreshold, 0, ',', '.') . ").");

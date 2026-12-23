@@ -21,12 +21,21 @@ class FinanceController extends Controller
     }
 
     /**
-     * Display Super Admin Finance Dashboard
+     * Helper: Ensure current user is SUPERADMIN or ADMIN (case-insensitive)
+     */
+    private function isFinanceAuthorized(): bool
+    {
+        $role = strtoupper(trim((string)(Auth::user()->role ?? '')));
+        return in_array($role, ['SUPERADMIN', 'ADMIN'], true);
+    }
+
+    /**
+     * Display Admin & Super Admin Finance Dashboard
      */
     public function index(Request $request)
     {
-        if (!in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN'])) {
-            abort(403, 'Akses Terbatas: Hanya Pengurus Admin IPPTI yang dapat mengakses Menu Keuangan.');
+        if (!$this->isFinanceAuthorized()) {
+            abort(403, 'Akses Terbatas: Hanya Pengurus Admin & Super Admin IPPTI yang dapat mengakses Menu Keuangan.');
         }
 
         PayoutTransaction::ensureTableExists();
@@ -112,13 +121,43 @@ class FinanceController extends Controller
             // safe fallback
         }
 
-        // 3. Inflow (Top-Up Masuk) - Bruto, Fee Gateway, & Netto dari payment_transactions
+        // 3. Inflow Breakdown: Keanggotaan (Daftar Baru & Perpanjangan) vs Top-Up Verifikasi Dokumen
         $totalInflowGross = 0;
         $totalFeeGateway = 0;
         $totalInflowNet = 0;
         $totalPointsIssued = 0;
         $totalPayinCount = 0;
         $thisMonthInflow = 0;
+
+        // Rekap Keanggotaan: Pendaftaran Anggota Baru (MEMBER-REG-)
+        $memberRegCount = 0;
+        $memberRegGross = 0;
+        $memberRegFee = 0;
+        $memberRegNet = 0;
+
+        // Rekap Keanggotaan: Perpanjangan Tahunan (MEMBER-REN-)
+        $memberRenCount = 0;
+        $memberRenGross = 0;
+        $memberRenFee = 0;
+        $memberRenNet = 0;
+
+        // Rekap Top-Up Verifikasi Dokumen (Basis Bagi Hasil 50:50)
+        $topupCount = 0;
+        $topupGross = 0;
+        $topupFee = 0;
+        $topupNet = 0;
+        $topupPointsIssued = 0;
+
+        $classifyRef = function (?string $ref): string {
+            $upper = strtoupper(trim((string)$ref));
+            if (str_starts_with($upper, 'MEMBER-REG-')) {
+                return 'member_reg';
+            }
+            if (str_starts_with($upper, 'MEMBER-REN-')) {
+                return 'member_ren';
+            }
+            return 'topup';
+        };
 
         try {
             $paidTransactions = collect();
@@ -127,38 +166,76 @@ class FinanceController extends Controller
             }
 
             if ($paidTransactions->isNotEmpty()) {
-                $totalPayinCount = $paidTransactions->count();
-                $totalInflowGross = (float)$paidTransactions->sum('amount');
-                $totalPointsIssued = (int)$paidTransactions->sum('points');
+                foreach ($paidTransactions as $trx) {
+                    $gross = (float)$trx->amount;
+                    $fee = (float)$trx->effective_fee;
+                    $net = (float)$trx->effective_net;
+                    $cat = $classifyRef($trx->transaction_no);
 
-                // Calculate total gateway fees
-                $totalFeeGateway = (float)$paidTransactions->sum(function($t) {
-                    return $t->effective_fee;
-                });
-
-                // Calculate total net after gateway fee
-                $totalInflowNet = (float)$paidTransactions->sum(function($t) {
-                    return $t->effective_net;
-                });
+                    if ($cat === 'member_reg') {
+                        $memberRegCount++;
+                        $memberRegGross += $gross;
+                        $memberRegFee += $fee;
+                        $memberRegNet += $net;
+                    } elseif ($cat === 'member_ren') {
+                        $memberRenCount++;
+                        $memberRenGross += $gross;
+                        $memberRenFee += $fee;
+                        $memberRenNet += $net;
+                    } else {
+                        $topupCount++;
+                        $topupGross += $gross;
+                        $topupFee += $fee;
+                        $topupNet += $net;
+                        $topupPointsIssued += (int)$trx->points;
+                    }
+                }
             } elseif (\Illuminate\Support\Facades\Schema::hasTable('topup_orders')) {
                 // Fallback to topup_orders if payment_transactions has not yet been populated
                 $orders = TopupOrder::whereIn('status', ['success', 'paid', 'completed', 'settled'])->get();
-                $totalPayinCount = $orders->count();
-                $totalInflowGross = (float)$orders->sum('amount_idr');
-                $totalPointsIssued = (int)$orders->sum('points_issued');
+                foreach ($orders as $order) {
+                    $gross = (float)($order->final_amount > 0 ? $order->final_amount : $order->amount_idr);
+                    $fee = (float)$order->effective_fee;
+                    $net = (float)$order->effective_net;
+                    $cat = $classifyRef($order->order_id);
 
-                $totalFeeGateway = (float)$orders->sum(function($o) {
-                    return $o->effective_fee;
-                });
-
-                $totalInflowNet = (float)$orders->sum(function($o) {
-                    return $o->effective_net;
-                });
+                    if ($cat === 'member_reg') {
+                        $memberRegCount++;
+                        $memberRegGross += $gross;
+                        $memberRegFee += $fee;
+                        $memberRegNet += $net;
+                    } elseif ($cat === 'member_ren') {
+                        $memberRenCount++;
+                        $memberRenGross += $gross;
+                        $memberRenFee += $fee;
+                        $memberRenNet += $net;
+                    } else {
+                        $topupCount++;
+                        $topupGross += $gross;
+                        $topupFee += $fee;
+                        $topupNet += $net;
+                        $topupPointsIssued += (int)$order->points_issued;
+                    }
+                }
             }
+
+            $membershipTotalCount = $memberRegCount + $memberRenCount;
+            $membershipTotalGross = $memberRegGross + $memberRenGross;
+            $membershipTotalFee = $memberRegFee + $memberRenFee;
+            $membershipTotalNet = $memberRegNet + $memberRenNet;
+
+            $totalPayinCount = $membershipTotalCount + $topupCount;
+            $totalInflowGross = $membershipTotalGross + $topupGross;
+            $totalFeeGateway = $membershipTotalFee + $topupFee;
+            $totalInflowNet = $membershipTotalNet + $topupNet;
+            $totalPointsIssued = $topupPointsIssued;
 
             $thisMonthInflow = $totalInflowGross;
         } catch (\Throwable $e) {
-            // fallback
+            $membershipTotalCount = 0;
+            $membershipTotalGross = 0;
+            $membershipTotalFee = 0;
+            $membershipTotalNet = 0;
         }
 
         // 4. Outflow (Pencairan / Payout)
@@ -180,30 +257,37 @@ class FinanceController extends Controller
             // fallback
         }
 
-        // 5. Available Balances & Bagi Hasil (50% IPPTI & 50% Benlaris) Strictly Based on Real Xenith Balance
+        // 5. Available Balances & Bagi Hasil (50% IPPTI & 50% Benlaris)
+        // ATURAN: Bagi hasil 50:50 HANYA dihitung dari Saldo Bersih Top-Up Verifikasi Dokumen.
+        // Saldo Keanggotaan (Pendaftaran Baru & Perpanjangan Tahunan) adalah 100% Hak IPPTI.
         $liveAvailable = (float)($balanceData['available_balance'] ?? 0);
         $livePending = (float)($balanceData['pending_balance'] ?? 0);
         $liveTotal = (float)($balanceData['total_balance'] ?? ($liveAvailable + $livePending));
 
-        // Real Net Balance received in Xenith
+        // Real Net Balance received in Xenith (gabungan kas real)
         $effectiveNetInflow = $totalInflowNet > 0 ? $totalInflowNet : max(0, $totalInflowGross - $totalFeeGateway);
-        
-        // Base Saldo Real Xenith for Bagi Hasil
         $realXenithBalance = $liveAvailable > 0 ? $liveAvailable : ($liveTotal > 0 ? $liveTotal : $effectiveNetInflow);
-        $readyToDisburse = max(0, $realXenithBalance - $totalPayoutDisbursed);
 
-        // 50:50 revenue split calculated STRICTLY from Real Xenith Balance
-        $splitIppti = floor($realXenithBalance * 0.5);
-        $splitBenlaris = floor($realXenithBalance * 0.5);
+        // Basis Bagi Hasil: MURNI dari Saldo Bersih Top-Up Verifikasi Dokumen
+        $splitBaseTopup = max(0, $topupNet);
+        $readyToDisburse = max(0, $splitBaseTopup - $totalPayoutDisbursed);
+
+        // 50:50 revenue split calculated EXCLUSIVELY from Top-Up Verifikasi Dokumen Net Balance
+        $splitIppti = floor($splitBaseTopup * 0.5);
+        $splitBenlaris = floor($splitBaseTopup * 0.5);
 
         $splitIpptiNet = $splitIppti;
         $splitBenlarisNet = $splitBenlaris;
 
-        $splitIpptiGross = floor($totalInflowGross * 0.5);
-        $splitBenlarisGross = floor($totalInflowGross * 0.5);
+        $splitIpptiGross = floor($topupGross * 0.5);
+        $splitBenlarisGross = floor($topupGross * 0.5);
 
         $splitIpptiAvailable = floor($readyToDisburse * 0.5);
         $splitBenlarisAvailable = floor($readyToDisburse * 0.5);
+
+        // Total Keseluruhan Hak Masing-Masing Pihak
+        $totalIpptiEntitlement = $membershipTotalNet + $splitIppti; // 100% Keanggotaan + 50% Top-Up Verifikasi
+        $totalBenlarisEntitlement = $splitBenlaris; // 50% Top-Up Verifikasi saja
 
         $totalInflow = $totalInflowGross;
 
@@ -223,7 +307,20 @@ class FinanceController extends Controller
             'min_payout_threshold' => (float)Setting::get('min_payout_threshold', 100000),
         ];
 
-        // 7. Transactions History (Source: payment_transactions)
+        // 7. Transactions History (Source: payment_transactions) with Category Filter
+        $categoryFilter = strtolower(trim((string)$request->query('category', 'all')));
+        if (!in_array($categoryFilter, ['all', 'topup', 'membership', 'member_reg', 'member_ren'], true)) {
+            $categoryFilter = 'all';
+        }
+
+        $categoryCounts = [
+            'all' => 0,
+            'topup' => 0,
+            'membership' => 0,
+            'member_reg' => 0,
+            'member_ren' => 0,
+        ];
+
         try {
             // Safe auto-seed from legacy topup_orders if payment_transactions is empty
             if (PaymentTransaction::count() === 0 && TopupOrder::count() > 0) {
@@ -242,7 +339,28 @@ class FinanceController extends Controller
                 }
             }
 
-            $payinOrders = PaymentTransaction::with('user')
+            $categoryCounts['all'] = PaymentTransaction::count();
+            $categoryCounts['member_reg'] = PaymentTransaction::where('transaction_no', 'like', 'MEMBER-REG-%')->count();
+            $categoryCounts['member_ren'] = PaymentTransaction::where('transaction_no', 'like', 'MEMBER-REN-%')->count();
+            $categoryCounts['membership'] = $categoryCounts['member_reg'] + $categoryCounts['member_ren'];
+            $categoryCounts['topup'] = max(0, $categoryCounts['all'] - $categoryCounts['membership']);
+
+            $payinQuery = PaymentTransaction::with('user');
+            if ($categoryFilter === 'member_reg') {
+                $payinQuery->where('transaction_no', 'like', 'MEMBER-REG-%');
+            } elseif ($categoryFilter === 'member_ren') {
+                $payinQuery->where('transaction_no', 'like', 'MEMBER-REN-%');
+            } elseif ($categoryFilter === 'membership') {
+                $payinQuery->where(function ($q) {
+                    $q->where('transaction_no', 'like', 'MEMBER-REG-%')
+                      ->orWhere('transaction_no', 'like', 'MEMBER-REN-%');
+                });
+            } elseif ($categoryFilter === 'topup') {
+                $payinQuery->where('transaction_no', 'not like', 'MEMBER-REG-%')
+                           ->where('transaction_no', 'not like', 'MEMBER-REN-%');
+            }
+
+            $payinOrders = $payinQuery
                 ->orderBy('created_at', 'desc')
                 ->paginate(15, ['*'], 'payin_page');
         } catch (\Throwable $e) {
@@ -266,6 +384,26 @@ class FinanceController extends Controller
             'totalPointsIssued',
             'totalPayinCount',
             'thisMonthInflow',
+            'memberRegCount',
+            'memberRegGross',
+            'memberRegFee',
+            'memberRegNet',
+            'memberRenCount',
+            'memberRenGross',
+            'memberRenFee',
+            'memberRenNet',
+            'membershipTotalCount',
+            'membershipTotalGross',
+            'membershipTotalFee',
+            'membershipTotalNet',
+            'topupCount',
+            'topupGross',
+            'topupFee',
+            'topupNet',
+            'topupPointsIssued',
+            'splitBaseTopup',
+            'totalIpptiEntitlement',
+            'totalBenlarisEntitlement',
             'totalPayoutDisbursed',
             'totalPayoutIppti',
             'totalPayoutBenlaris',
@@ -279,6 +417,8 @@ class FinanceController extends Controller
             'splitBenlarisNet',
             'realXenithBalance',
             'bankSettings',
+            'categoryFilter',
+            'categoryCounts',
             'payinOrders',
             'payoutTransactions'
         ));
@@ -289,7 +429,7 @@ class FinanceController extends Controller
      */
     public function syncLiveXenithData(Request $request)
     {
-        if (!in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN'])) {
+        if (!$this->isFinanceAuthorized()) {
             abort(403);
         }
 
@@ -371,7 +511,7 @@ class FinanceController extends Controller
      */
     public function updateSettings(Request $request)
     {
-        if (!in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN'])) {
+        if (!$this->isFinanceAuthorized()) {
             abort(403);
         }
 
@@ -412,7 +552,7 @@ class FinanceController extends Controller
      */
     public function triggerDisbursement(Request $request)
     {
-        if (!in_array(Auth::user()->role, ['SUPERADMIN', 'ADMIN'])) {
+        if (!$this->isFinanceAuthorized()) {
             abort(403);
         }
 
